@@ -1,4 +1,5 @@
 import os
+from ipaddress import ip_address
 from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 
@@ -46,6 +47,15 @@ CSRF_TRUSTED_ORIGINS = [
     if origin.strip()
 ]
 
+try:
+    LOGIN_TRUSTED_PROXY_IPS = {
+        ip_address(value.strip())
+        for value in os.environ.get("DJANGO_LOGIN_TRUSTED_PROXY_IPS", "").split(",")
+        if value.strip()
+    }
+except ValueError as error:
+    raise ImproperlyConfigured("DJANGO_LOGIN_TRUSTED_PROXY_IPS должен содержать IP-адреса прокси.") from error
+
 if not ALLOWED_HOSTS:
     if DEBUG:
         ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
@@ -72,6 +82,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "workout.login_throttle.LoginThrottleMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"

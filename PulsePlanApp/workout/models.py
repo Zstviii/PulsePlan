@@ -218,6 +218,12 @@ class CreateSubmission(models.Model):
         ]
 
 
+class LoginAttemptBucket(models.Model):
+    key = models.CharField(max_length=64, primary_key=True)
+    count = models.PositiveSmallIntegerField(default=0)
+    expires_at = models.DateTimeField(db_index=True)
+
+
 class WorkoutTemplate(models.Model):
     """Переиспользуемый шаблон тренировки пользователя."""
 
