@@ -4,6 +4,20 @@
 
 Django-проект находится в директории `PulsePlanApp/`. По умолчанию используется база данных SQLite, а настройки приложения загружаются из переменных окружения.
 
+## Содержание
+
+- [Требования](#требования)
+- [Локальная установка](#локальная-установка)
+- [Настройка окружения](#настройка-переменных-окружения)
+- [База данных и запуск сервера](#база-данных-и-запуск-сервера)
+- [Production за Nginx](#production-https-за-nginx)
+  - [Первичное развёртывание](#подготовка-чистой-копии)
+  - [Обновление сайта без прав администратора](#обновление-существующего-сайта-без-прав-администратора)
+  - [Проверка опубликованного сайта](#проверка-опубликованного-сайта)
+- [Тестирование](#тестирование)
+- [Демонстрационные данные](#дополнительные-демонстрационные-данные)
+- [Материалы проекта](#материалы-проекта)
+
 ## Требования
 
 - Python 3.12 или новее.
@@ -122,20 +136,138 @@ DJANGO_CSRF_TRUSTED_ORIGINS=https://pulseplan.treidendev.ru
 DJANGO_LOGIN_TRUSTED_PROXY_IPS=127.0.0.1
 ```
 
-При `DJANGO_DEBUG=False` Django доверяет `X-Forwarded-Proto: https`, перенаправляет HTTP на HTTPS и выставляет secure-флаги для session и CSRF cookies. Не включайте этот proxy-заголовок, если приложение доступно клиентам в обход настроенного Nginx. Не используйте `runserver` для production.
+### Почта для сброса пароля
 
-### Проверки и запуск Django
+В `.env.example` для локальной разработки включён `console.EmailBackend`: письма выводятся в консоль и не отправляются адресату. Для production замените эту строку в `.env` на SMTP-настройки провайдера:
 
-Из каталога `PulsePlanApp/` с активированным виртуальным окружением выполните:
-
-```sh
-python manage.py check --deploy
-python manage.py migrate --noinput
-python manage.py collectstatic --noinput
-gunicorn --bind 127.0.0.1:8000 config.wsgi:application
+```dotenv
+DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+DJANGO_EMAIL_HOST=<SMTP-сервер>
+DJANGO_EMAIL_PORT=587
+DJANGO_EMAIL_HOST_USER=<имя-пользователя-SMTP>
+DJANGO_EMAIL_HOST_PASSWORD=<пароль-или-ключ-SMTP>
+DJANGO_EMAIL_USE_TLS=True
+DJANGO_EMAIL_USE_SSL=False
+DJANGO_DEFAULT_FROM_EMAIL=PulsePlan <noreply@ваш-домен>
 ```
 
-`check --deploy` выводит предупреждения о незаданных production-параметрах, которые нужно оценить перед публикацией. Предупреждение `security.W004` ожидаемо: HSTS здесь намеренно не включён, пока отдельно не подтверждено постоянное HTTPS-обслуживание домена и нужных поддоменов. Gunicorn здесь запускается на loopback-интерфейсе только для проверки; для постоянного запуска администратор должен согласовать и настроить systemd unit и права пользователя сервиса.
+Именно замените активную строку `DJANGO_EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend`, а не добавляйте вторую: при дублировании переменных локальный загрузчик `.env` может оставить первое значение. SMTP-реквизиты выдаёт почтовый провайдер; не публикуйте их и не добавляйте в Git. После настройки проверьте запрос сброса пароля и папку «Спам».
+
+При `DJANGO_DEBUG=False` Django доверяет `X-Forwarded-Proto: https`, перенаправляет HTTP на HTTPS и выставляет secure-флаги для session и CSRF cookies. Не включайте этот proxy-заголовок, если приложение доступно клиентам в обход настроенного Nginx. Не используйте `runserver` для production.
+
+### Обновление существующего сайта без прав администратора
+
+Следующие шаги предназначены для обновления уже работающего сайта от пользователя `pulseplan`. Они не требуют `sudo` и не удаляют локальные настройки, базу или собранную статику. Если любая проверка не проходит, остановитесь и согласуйте дальнейшие действия с администратором.
+
+Подключитесь к серверу и перейдите в корень репозитория:
+
+```sh
+ssh pulseplan@<адрес-сервера>
+cd /srv/student-projects/pulseplan
+```
+
+Сначала проверьте рабочую копию и обновления на GitHub:
+
+```sh
+git status --short --branch
+git fetch origin
+git diff --name-status HEAD..origin/main
+```
+
+Если есть изменения отслеживаемых файлов в рабочей копии, не переключайте ветки и не обновляйте код, пока эти изменения не будут разобраны. Не запускайте `git reset --hard` или `git clean`: неотслеживаемые `.env`, резервные копии базы и `staticfiles/` нужно сохранить. Если список обновляемых файлов включает `PulsePlanApp/config/settings.py`, отдельно сохраните текущий файл и проверьте production-параметры `.env`; не восстанавливайте старый файл поверх новой версии без проверки.
+
+```sh
+cd /srv/student-projects/pulseplan/PulsePlanApp
+umask 077
+python3 - <<'PY'
+import sqlite3
+from datetime import datetime
+from pathlib import Path
+
+source = sqlite3.connect("db.sqlite3")
+backup_path = Path.home() / f"db.sqlite3.pre-update-{datetime.now():%Y%m%d-%H%M%S}"
+target = sqlite3.connect(backup_path)
+source.backup(target)
+target.close()
+source.close()
+print(f"Резервная копия создана: {backup_path}")
+PY
+```
+
+Перед обновлением убедитесь, что `.env` содержит production-настройки, не выводя его содержимое в терминал или чат:
+
+```dotenv
+DJANGO_SECRET_KEY=<длинный-случайный-секретный-ключ>
+DJANGO_DEBUG=False
+DJANGO_ALLOWED_HOSTS=pulseplan.treidendev.ru
+DJANGO_CSRF_TRUSTED_ORIGINS=https://pulseplan.treidendev.ru
+```
+
+Если в обновлении затрагивается `config/settings.py`, можно сохранить текущий файл с закрытыми правами до `git pull`:
+
+```sh
+umask 077
+cp config/settings.py "$HOME/pulseplan-settings.py.pre-update-$(date +%Y%m%d-%H%M%S)"
+```
+
+Затем обновите код только fast-forward-операцией, установите зависимости в виртуальное окружение и выполните проверки, миграции и сборку статики:
+
+```sh
+cd /srv/student-projects/pulseplan
+git pull --ff-only origin main
+
+cd /srv/student-projects/pulseplan/PulsePlanApp
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python manage.py check --deploy
+python manage.py migrate --noinput
+umask 022
+python manage.py collectstatic --noinput
+```
+
+После резервного копирования с `umask 077` восстановите `umask 022` перед `collectstatic`, чтобы Nginx мог читать новые статические файлы. Содержимое `staticfiles/` не удаляйте. Оцените все сообщения `check --deploy`. Предупреждение `security.W004` об отключённом HSTS ожидаемо для текущей конфигурации; не включайте HSTS без отдельной проверки постоянного HTTPS для домена и поддоменов. Не продолжайте при ошибках проверок, миграций или сборки статики.
+
+Убедитесь, что Nginx отдаёт ключевой CSS-файл:
+
+```sh
+curl --fail -sS -o /dev/null -w 'Bootstrap CSS HTTP %{http_code}\n' \
+  https://pulseplan.treidendev.ru/static/workout/vendor/bootstrap.min.css
+```
+
+Ожидается `Bootstrap CSS HTTP 200`; при другом ответе проверьте права на `staticfiles/` и не продолжайте до исправления.
+
+Если новые файлы созданы с закрытыми правами и принадлежат пользователю `pulseplan`, восстановите права на чтение для Nginx и повторите проверку:
+
+```sh
+find staticfiles -type d -exec chmod 755 {} +
+find staticfiles -type f -exec chmod 644 {} +
+```
+
+Если изменить права не удаётся, остановитесь и обратитесь к администратору сервера.
+
+Для graceful reload без `sudo` сначала проверьте PID главного процесса systemd-службы и его владельца:
+
+```sh
+pid=$(systemctl show pulseplan.service -p MainPID --value)
+ps -o pid=,user:20=,comm= -p "$pid"
+```
+
+Продолжайте только если вывод показывает пользователя `pulseplan` и процесс `gunicorn`. В противном случае не отправляйте сигнал и попросите администратора перезапустить службу. Если владелец и процесс совпадают:
+
+```sh
+kill -HUP "$pid"
+systemctl is-active pulseplan.service
+```
+
+Ожидаемый статус — `active`. `HUP` просит master-процесс Gunicorn штатно перезапустить workers и перечитать код, но не перезапускает сам master и не заменяет полноценный перезапуск после обновления пакета Gunicorn. Если команда недоступна или завершается ошибкой, не пытайтесь обходить ограничения прав: обратитесь к администратору, чтобы он выполнил перезапуск systemd-службы.
+
+Проверьте страницу входа с сервера:
+
+```sh
+curl --fail -sS -o /dev/null -w 'HTTP %{http_code}\n' https://pulseplan.treidendev.ru/login/
+```
+
+Ожидаемый ответ — `HTTP 200`. Если проверка не проходит, не удаляйте резервную копию; проверьте доступные вам логи и согласуйте восстановление с администратором. Если браузер показывает старую статику, выполните жёсткую перезагрузку страницы.
 
 ### Что согласовать с администратором Nginx
 
@@ -144,7 +276,7 @@ gunicorn --bind 127.0.0.1:8000 config.wsgi:application
 - Для upstream Nginx должен передавать исходный `Host`, `X-Forwarded-For` и выставлять `X-Forwarded-Proto $scheme`. Входящий от клиента `X-Forwarded-Proto` нужно перезаписывать, а не принимать как доверенный.
 - Для ограничения входа по IP добавьте в тот же блок проксирования Nginx директиву `proxy_set_header X-Real-IP $remote_addr;`. В `DJANGO_LOGIN_TRUSTED_PROXY_IPS` укажите адреса Nginx, с которых Gunicorn получает запросы. Если локальный прокси ещё не настроен, действует общий лимит по имени пользователя.
 - Порт Gunicorn не должен быть открыт извне. Nginx должен отдавать собранную статику из `PulsePlanApp/staticfiles/` по URL-префиксу `/static/`.
-- Конфигурации Nginx и systemd, пользователь процесса, права на SQLite и резервное копирование согласуются с администратором сервера; этот репозиторий не управляет ими.
+- Конфигурации Nginx и systemd, пользователь процесса, права на SQLite и резервное копирование согласуются с администратором сервера; этот репозиторий не управляет ими. Без административных прав graceful reload возможен только если главный процесс Gunicorn принадлежит пользователю `pulseplan`; иначе перезапуск должен выполнить администратор.
 
 ### Проверка опубликованного сайта
 
@@ -176,8 +308,9 @@ Django сам находит тесты приложения и создаёт �
 | --- | --- |
 | Основной набор приложения | `python manage.py test workout.tests` |
 | HTTPS и настройки безопасности | `python manage.py test workout.test_deployment_security` |
+
 | Ограничение попыток входа | `python manage.py test workout.test_login_throttle` |
-| Повторную отправку форм, календарь, регистрацию и восстановление пароля (T‑135 и T‑156) | `python manage.py test workout.test_release_qa` |
+| Повторную отправку форм, календарь, регистрацию и восстановление пароля | `python manage.py test workout.test_release_qa` |
 
 Для проверки в браузере запустите `python manage.py runserver` и войдите под тестовым аккаунтом. На узком экране откройте тренировку из календаря, затем смените день и нажмите «Удалить» у тестовой тренировки. Должен открыться диалог с возможностью отмены. Включите ограничение скорости в инструментах разработчика, отправьте форму добавления и проверьте, что кнопка недоступна до получения ответа.
 
