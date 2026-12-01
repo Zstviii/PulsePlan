@@ -407,7 +407,7 @@ def workout_create_view(request):
                 return _save_once(request, "workout", key, selected_date, save)
             except ValidationError as error:
                 _add_model_errors(form, error)
-    return _render_entry_form(request, form, "Запланировать тренировку", selected_date, token=token)
+    return _render_entry_form(request, form, "Добавить тренировку", selected_date, token=token)
 
 
 @login_required
