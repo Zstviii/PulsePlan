@@ -4,7 +4,6 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, router, transaction
-from django.db.models import Sum
 from django.utils import timezone
 
 
@@ -43,6 +42,7 @@ class Workout(models.Model):
         verbose_name = "Тренировка"
         verbose_name_plural = "Тренировки"
         ordering = ["scheduled_at"]
+        constraints = [models.CheckConstraint(condition=models.Q(status__in=["planned", "completed", "skipped"]), name="workout_status_valid")]
 
     def __str__(self) -> str:
         local_dt = timezone.localtime(self.scheduled_at)
@@ -62,27 +62,30 @@ class Workout(models.Model):
 
         database = kwargs.get("using") or router.db_for_write(type(self), instance=self)
         with transaction.atomic(using=database):
-            current_status = (
-                type(self).objects.using(database).select_for_update()
-                .filter(pk=self.pk).values_list("status", flat=True).first()
-            )
+            current = type(self).objects.using(database).filter(pk=self.pk).values("status", "user_id").first()
+            current_status = current["status"] if current else None
+            if current and current["user_id"] != self.user_id:
+                raise ValidationError({"user": "Нельзя изменить владельца тренировки."})
             if current_status is not None and not self.can_transition(current_status, self.status):
                 raise ValidationError(
                     {"status": f"Недопустимый переход статуса: {current_status} → {self.status}."}
                 )
             super().save(*args, **kwargs)
             update_fields = kwargs.get("update_fields")
+            if (update_fields is None or "status" in update_fields) and self.status != self.Status.COMPLETED:
+                self.calorie_entries.using(database).all().delete()
+                ExerciseResult.objects.using(database).filter(exercise__workout=self).delete()
             if update_fields is None or "scheduled_at" in update_fields:
                 workout_date = timezone.localtime(self.scheduled_at).date()
                 self.calorie_entries.using(database).exclude(date=workout_date).update(date=workout_date)
+                ExerciseResult.objects.using(database).filter(exercise__workout=self).update(performed_at=self.scheduled_at)
 
     @property
     def total_calories(self) -> int:
         """Суммарный расход калорий, привязанных к данной тренировке."""
         if self.status != self.Status.COMPLETED:
             return 0
-        result = self.calorie_entries.aggregate(total=Sum("calories_burned"))["total"]
-        return result or 0
+        return sum(entry.calories_burned for entry in self.calorie_entries.all())
 
 
 class Exercise(models.Model):
@@ -119,6 +122,11 @@ class Exercise(models.Model):
         verbose_name = "Упражнение"
         verbose_name_plural = "Упражнения"
         ordering = ["order", "id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(sets__range=(1, 100)), name="exercise_sets_range"),
+            models.CheckConstraint(condition=models.Q(reps__range=(1, 1000)), name="exercise_reps_range"),
+            models.CheckConstraint(condition=models.Q(weight_kg__range=(Decimal("0.0"), Decimal("999.9"))), name="exercise_weight_range"),
+        ]
 
     def __str__(self) -> str:
         weight_label = f"{self.weight_kg} кг" if self.weight_kg > 0 else "свой вес"
@@ -136,11 +144,12 @@ class DailyCalories(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="calorie_logs",
+        null=True, blank=True,
         verbose_name="Пользователь",
     )
     workout = models.ForeignKey(
         Workout,
-        on_delete=models.SET_NULL,
+        on_delete=models.CASCADE,
         null=True,
         blank=True,
         related_name="calorie_entries",
@@ -168,14 +177,20 @@ class DailyCalories(models.Model):
                 fields=["workout"],
                 condition=models.Q(workout__isnull=False),
                 name="unique_calories_entry_per_workout",
-            )
+            ),
+            models.CheckConstraint(condition=(models.Q(user__isnull=False, workout__isnull=True) | models.Q(user__isnull=True, workout__isnull=False)), name="calorie_exactly_one_owner"),
+            models.CheckConstraint(condition=models.Q(calories_burned__range=(1, 20000)), name="calorie_amount_range"),
         ]
+
+    @classmethod
+    def for_user(cls, user):
+        return cls.objects.filter(models.Q(user=user) | models.Q(workout__user=user))
 
     def clean(self):
         super().clean()
-        if self.workout_id and self.user_id and self.workout.user_id != self.user_id:
+        if self.workout_id and self.user_id:
             raise ValidationError(
-                {"workout": "Нельзя привязать калории к тренировке другого пользователя."}
+                {"workout": "Для калорий тренировки владелец определяется через тренировку."}
             )
         if self.workout_id and self.workout.status != Workout.Status.COMPLETED:
             raise ValidationError(
@@ -190,7 +205,7 @@ class DailyCalories(models.Model):
             return super().save(*args, **kwargs)
         database = kwargs.get("using") or router.db_for_write(type(self), instance=self)
         with transaction.atomic(using=database):
-            self.workout = Workout.objects.using(database).select_for_update().get(pk=self.workout_id)
+            self.workout = Workout.objects.using(database).get(pk=self.workout_id)
             self.date = timezone.localtime(self.workout.scheduled_at).date()
             self.full_clean()
             if kwargs.get("update_fields") is not None:
@@ -293,6 +308,11 @@ class TemplateExercise(models.Model):
 
     class Meta:
         ordering = ["order", "id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(sets__range=(1, 100)), name="template_exercise_sets_range"),
+            models.CheckConstraint(condition=models.Q(reps__range=(1, 1000)), name="template_exercise_reps_range"),
+            models.CheckConstraint(condition=models.Q(weight_kg__range=(Decimal("0.0"), Decimal("999.9"))), name="template_exercise_weight_range"),
+        ]
         verbose_name = "Упражнение шаблона"
         verbose_name_plural = "Упражнения шаблона"
 
@@ -300,15 +320,7 @@ class TemplateExercise(models.Model):
 class ExerciseResult(models.Model):
     """Фактически выполненный подход для истории прогресса."""
 
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="exercise_results"
-    )
-    workout = models.ForeignKey(
-        Workout, on_delete=models.CASCADE, related_name="exercise_results"
-    )
-    exercise = models.ForeignKey(
-        Exercise, on_delete=models.SET_NULL, null=True, blank=True, related_name="results"
-    )
+    exercise = models.ForeignKey(Exercise, on_delete=models.CASCADE, related_name="results")
     exercise_name = models.CharField("Упражнение", max_length=120)
     set_number = models.PositiveSmallIntegerField("Номер подхода", validators=[MinValueValidator(1), MaxValueValidator(100)])
     reps = models.PositiveSmallIntegerField("Повторения", validators=[MinValueValidator(1), MaxValueValidator(1000)])
@@ -324,28 +336,24 @@ class ExerciseResult(models.Model):
         verbose_name = "Результат подхода"
         verbose_name_plural = "Результаты подходов"
         constraints = [
-            models.UniqueConstraint(
-                fields=["workout", "exercise", "set_number"],
-                condition=models.Q(exercise__isnull=False),
-                name="unique_exercise_result_set",
-            )
+            models.UniqueConstraint(fields=["exercise", "set_number"], name="unique_exercise_result_set"),
+            models.CheckConstraint(condition=models.Q(set_number__range=(1, 100)), name="result_set_range"),
+            models.CheckConstraint(condition=models.Q(reps__range=(1, 1000)), name="result_reps_range"),
+            models.CheckConstraint(condition=models.Q(weight_kg__range=(Decimal("0.0"), Decimal("999.9"))), name="result_weight_range"),
         ]
+
+    @property
+    def workout(self):
+        return self.exercise.workout
+
+    @property
+    def workout_id(self):
+        return self.exercise.workout_id
 
     def clean(self):
         super().clean()
-        if self.workout_id and self.user_id and self.workout.user_id != self.user_id:
-            raise ValidationError(
-                {"workout": "Нельзя привязать результат к тренировке другого пользователя."}
-            )
-        if self.workout_id and self.workout.status != Workout.Status.COMPLETED:
-            raise ValidationError(
-                {"workout": "Результаты можно записывать только для выполненной тренировки."}
-            )
-        if self.exercise_id and self.workout_id:
-            if self.exercise.workout_id != self.workout_id:
-                raise ValidationError(
-                    {"exercise": "Упражнение должно относиться к указанной тренировке."}
-                )
+        if self.exercise_id and self.exercise.workout.status != Workout.Status.COMPLETED:
+            raise ValidationError({"exercise": "Результаты можно записывать только для выполненной тренировки."})
 
     def save(self, *args, **kwargs):
         self.full_clean()

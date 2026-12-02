@@ -1,0 +1,37 @@
+{% extends "workout/base.html" %}
+{% load l10n %}
+{% block title %}Прогресс — PulsePlan{% endblock %}
+{% block content %}
+<section class="dashboard-intro">
+    <div><p class="eyebrow">Личный кабинет</p><h1 class="page-title">Мой прогресс</h1><p class="page-subtitle">Фактические результаты за {{ start|date:'d.m.Y' }} — {{ today|date:'d.m.Y' }}.</p></div>
+    <a class="btn btn-outline-secondary" href="{% url 'history' %}">История тренировок</a>
+</section>
+<div class="stats-grid pp-progress-grid">
+    <article class="stat-card"><div class="stat-topline"><span class="stat-label">Выполнено тренировок</span><span class="stat-icon">✓</span></div><div class="stat-value">{{ completed_count }}</div><div class="stat-footnote">Из {{ total_workouts }} тренировок за период</div></article>
+    <article class="stat-card stat-card-featured"><div class="stat-topline"><span class="stat-label">Расход калорий</span><span class="stat-icon">ккал</span></div><div class="stat-value">{{ calories }} <span>ккал</span></div><div class="stat-footnote">Тренировки и общая активность</div></article>
+    <article class="stat-card"><div class="stat-topline"><span class="stat-label">Записано подходов</span><span class="stat-icon">#</span></div><div class="stat-value">{{ sets_count }}</div><div class="stat-footnote">Только выполненные тренировки</div></article>
+    <article class="stat-card"><div class="stat-topline"><span class="stat-label">Выполнение плана</span><span class="stat-icon">%</span></div><div class="stat-value">{{ completion_rate }}%</div><div class="stat-footnote">Доля выполненных занятий за период</div></article>
+</div>
+<section class="panel pp-history-panel">
+    <div class="panel-heading pp-flex-heading"><h2 class="section-title">Динамика упражнения</h2>
+        <form method="get" class="pp-filter" aria-label="Фильтр прогресса">
+            <label class="field-group" for="progress-days"><span>Период</span><select class="form-select" name="days" id="progress-days"><option value="30" {% if days == 30 %}selected{% endif %}>30 дней</option><option value="90" {% if days == 90 %}selected{% endif %}>90 дней</option><option value="365" {% if days == 365 %}selected{% endif %}>365 дней</option></select></label>
+            <label class="field-group" for="progress-exercise"><span>Упражнение</span><select class="form-select" name="exercise" id="progress-exercise"><option value="">Выберите упражнение</option>{% for name in names %}<option value="{{ name }}" {% if name == selected %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+            <button type="submit" class="btn btn-primary">Показать</button>
+        </form>
+    </div>
+    <div class="panel-body">
+        {% if series %}
+        <h3 class="h5 pp-wrap">{{ selected }}</h3><p class="text-muted">Максимальный фактический вес за день (кг). Точки соответствуют датам выполненных подходов. Для упражнений с собственным весом записывается 0 кг; повторения указаны ниже.</p>
+        {% localize off %}<svg class="pp-progress-chart" viewBox="-54 0 694 200" role="img" aria-label="График максимального веса по датам; точные значения в таблице ниже">
+            <line x1="24" y1="28" x2="616" y2="28" class="pp-chart-grid"/><line x1="24" y1="102" x2="616" y2="102" class="pp-chart-grid"/><line x1="24" y1="176" x2="616" y2="176" class="pp-chart-grid"/>
+            <text x="17" y="32" text-anchor="end" class="pp-chart-label">{{ chart_peak|floatformat:"1u" }}</text><text x="17" y="106" text-anchor="end" class="pp-chart-label">{{ chart_middle|floatformat:"1u" }}</text><text x="17" y="180" text-anchor="end" class="pp-chart-label">0</text>
+            <polyline points="{{ chart_points }}" class="pp-chart-line"/>
+            {% for point in series %}<circle cx="{{ point.x }}" cy="{{ point.y }}" r="4" class="pp-chart-dot"><title>{{ point.day|date:'d.m.Y' }}: {{ point.weight }} кг</title></circle>{% endfor %}
+        </svg>{% endlocalize %}
+        <div class="pp-chart-dates"><span>{{ start|date:'d.m.Y' }}</span><span>{{ today|date:'d.m.Y' }}</span></div>
+        <div class="table-responsive mt-3"><table class="table pp-data-table align-middle mb-0"><thead><tr><th scope="col">Дата</th><th scope="col">Макс. вес</th><th scope="col">Всего повторений</th></tr></thead><tbody>{% for point in series %}<tr><td>{{ point.day|date:'d.m.Y' }}</td><td>{{ point.weight }} кг</td><td>{{ point.reps }}</td></tr>{% endfor %}</tbody></table></div>
+        {% else %}<div class="text-center py-4"><h3 class="h5">Недостаточно данных</h3><p class="text-muted">Отметьте тренировку выполненной и запишите фактические подходы. Для упражнений с собственным весом график показывает 0 кг; повторения доступны в таблице.</p><a class="btn btn-primary" href="{% url 'dashboard' %}">Открыть календарь</a></div>{% endif %}
+    </div>
+</section>
+{% endblock %}

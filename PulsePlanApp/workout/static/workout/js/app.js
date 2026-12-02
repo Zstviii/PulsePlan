@@ -189,13 +189,17 @@ document.addEventListener('submit', event => {
         event.preventDefault();
         return;
     }
-    if (form.hasAttribute('data-delete-title') && confirmedForm !== form) {
+    if ((form.hasAttribute('data-delete-title') || form.hasAttribute('data-actuals-cancel')) && confirmedForm !== form) {
         event.preventDefault();
         pendingDeletion = {form, submitter};
-        document.getElementById('deleteConfirmText').textContent =
-            'Подтвердите удаление: ' + form.dataset.deleteTitle + '.';
-        document.getElementById('deleteConfirmDetails').textContent =
-            form.dataset.deleteWarning ? ' ' + form.dataset.deleteWarning : '';
+        const cancelActuals = form.hasAttribute('data-actuals-cancel');
+        document.getElementById('deleteConfirmTitle').textContent = cancelActuals ? 'Изменить статус тренировки' : 'Подтвердить удаление';
+        confirmButton.textContent = cancelActuals ? 'Изменить статус' : 'Удалить';
+        document.getElementById('deleteConfirmText').textContent = cancelActuals
+            ? 'Отменить выполнение тренировки?' : 'Подтвердите удаление: ' + form.dataset.deleteTitle + '.';
+        document.getElementById('deleteConfirmDetails').textContent = cancelActuals
+            ? ' Результаты подходов и калории этой тренировки будут удалены. План упражнений сохранится.'
+            : (form.dataset.deleteWarning ? ' ' + form.dataset.deleteWarning : '');
         deleteModal.show();
         return;
     }

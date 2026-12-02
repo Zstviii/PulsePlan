@@ -69,7 +69,7 @@ class RepeatedCreationTests(TestCase):
         invalid = self.client.post(url, {**payload, "calories_burned": 0})
         self.assertContains(invalid, "Количество калорий должно быть больше 0.")
         self.assertEqual(str(invalid.context["submission_token"]), token)
-        self.assertFalse(DailyCalories.objects.filter(user=self.user).exists())
+        self.assertFalse(DailyCalories.for_user(self.user).exists())
 
         payload["calories_burned"] = 220
         for _ in range(2):
@@ -205,7 +205,7 @@ class UpdatedFormFlowTests(TestCase):
 
     def test_calendar_moves_only_workout_calories_between_days(self):
         new_day = self.day + timedelta(days=1)
-        linked = DailyCalories.objects.create(user=self.user, workout=self.workout, calories_burned=320)
+        linked = DailyCalories.objects.create(workout=self.workout, calories_burned=320)
         DailyCalories.objects.create(user=self.user, date=self.day, calories_burned=140)
         self.assertRedirects(
             self.client.post(reverse("workout_update", args=[self.workout.pk]), {

@@ -88,7 +88,7 @@ def _reserve_attempt(limits):
         now = timezone.now()
         active = {
             bucket.pk: bucket
-            for bucket in LoginAttemptBucket.objects.select_for_update().filter(
+            for bucket in LoginAttemptBucket.objects.filter(
                 pk__in=limits, expires_at__gt=now,
             ).order_by("pk")
         }

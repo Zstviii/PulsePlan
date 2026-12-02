@@ -1,0 +1,34 @@
+{% extends "workout/base.html" %}
+{% block title %}История тренировок — PulsePlan{% endblock %}
+{% block content %}
+<section class="dashboard-intro">
+    <div><p class="eyebrow">Личный кабинет</p><h1 class="page-title">История тренировок</h1><p class="page-subtitle">Все занятия до сегодняшнего дня включительно, их статус и фактические результаты.</p></div>
+    <a class="btn btn-outline-secondary" href="{% url 'progress' %}">Мой прогресс</a>
+</section>
+<section class="panel pp-history-panel">
+    <div class="panel-heading pp-flex-heading">
+        <h2 class="section-title">Тренировки</h2>
+        <form method="get" class="pp-filter" aria-label="Фильтр истории">
+            <label for="history-status" class="field-group"><span>Статус</span><select id="history-status" class="form-select" name="status"><option value="">Все статусы</option>{% for value, label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+            <button type="submit" class="btn btn-primary">Показать</button>
+        </form>
+    </div>
+    <div class="panel-body pp-history-list">
+        {% for workout in page_obj %}
+        <article class="pp-history-card">
+            <div class="pp-flex-heading">
+                <div class="pp-history-title"><p class="eyebrow">{{ workout.scheduled_at|date:'d.m.Y · H:i' }}</p><h3 class="h5 mb-1">{{ workout.title }}</h3><span class="pp-status pp-status-{{ workout.status }}">{{ workout.get_status_display }}</span></div>
+                <div class="pp-history-actions"><span class="calorie-chip">{{ workout.total_calories }} ккал</span><a class="btn btn-outline-secondary btn-sm" href="{% url 'dashboard' %}?date={{ workout.scheduled_at|date:'Y-m-d' }}">В календаре</a></div>
+            </div>
+            {% if workout.notes %}<p class="pp-wrap mt-3 mb-2">{{ workout.notes }}</p>{% endif %}
+            {% if workout.exercises.all %}
+            <div class="table-responsive mt-3"><table class="table pp-data-table align-middle mb-0"><thead><tr><th scope="col">Упражнение</th><th scope="col">План</th><th scope="col">Факт (подходы)</th></tr></thead><tbody>
+            {% for exercise in workout.exercises.all %}<tr><th scope="row" class="pp-wrap">{{ exercise.name }}</th><td>{{ exercise.sets }} × {{ exercise.reps }}{% if exercise.weight_kg %} · {{ exercise.weight_kg }} кг{% endif %}</td><td>{% for result in exercise.results.all %}<div>№{{ result.set_number }} · {{ result.reps }} повт. · {{ result.weight_kg }} кг</div>{% empty %}<span class="text-muted">Не записаны</span>{% endfor %}</td></tr>{% endfor %}
+            </tbody></table></div>
+            {% else %}<p class="text-muted mb-0 mt-3">Упражнений нет.</p>{% endif %}
+        </article>
+        {% empty %}<div class="text-center py-4"><h3 class="h5">Тренировок пока нет</h3><p class="text-muted">Измените фильтр или добавьте занятие в календарь.</p><a class="btn btn-primary" href="{% url 'dashboard' %}">Открыть календарь</a></div>{% endfor %}
+        {% if page_obj.has_other_pages %}<nav class="pp-pagination" aria-label="Страницы истории">{% if page_obj.has_previous %}<a class="btn btn-outline-secondary btn-sm" href="?status={{ status|urlencode }}&amp;page={{ page_obj.previous_page_number }}">← Назад</a>{% endif %}<span>Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a class="btn btn-outline-secondary btn-sm" href="?status={{ status|urlencode }}&amp;page={{ page_obj.next_page_number }}">Далее →</a>{% endif %}</nav>{% endif %}
+    </div>
+</section>
+{% endblock %}

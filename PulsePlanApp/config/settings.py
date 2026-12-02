@@ -91,6 +91,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "workout.middleware.DatabaseBusyMiddleware",
     "workout.login_throttle.LoginThrottleMiddleware",
 ]
 
@@ -117,7 +118,8 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
-        "OPTIONS": {"transaction_mode": "IMMEDIATE"},
+        # SQLite serializes writers at the database level, not per row.
+        "OPTIONS": {"transaction_mode": "IMMEDIATE", "timeout": 5},
     }
 }
 

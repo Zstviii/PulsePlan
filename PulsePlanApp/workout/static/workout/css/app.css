@@ -970,3 +970,43 @@ form[aria-busy="true"] button[type="submit"], form[aria-busy="true"] button:not(
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
 }
+
+/* History and progress: reuse the brand palette, cards and controls. */
+.pp-history-panel { margin-bottom: 24px; }
+.pp-flex-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.pp-filter { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; max-width: 100%; }
+.pp-filter .field-group { flex: 1 1 150px; min-width: 0; max-width: 260px; }
+.pp-filter .form-select { width: 100%; }
+.pp-history-list { display: grid; gap: 16px; }
+.pp-history-card { padding: clamp(14px, 2vw, 22px); border: 1px solid var(--color-border); border-radius: var(--radius-card); min-width: 0; }
+.pp-history-title { min-width: 0; flex: 1 1 180px; }
+.pp-wrap, .pp-history-title { overflow-wrap: anywhere; }
+.pp-history-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pp-status { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--color-primary); background: var(--color-card); }
+.pp-status-completed { color: var(--color-success); background: var(--color-success-soft); }
+.pp-status-skipped { color: var(--color-skipped); background: var(--color-skipped-soft); }
+.pp-data-table { font-size: 14px; }
+.pp-data-table thead th { background: var(--color-card); color: var(--color-primary); font-weight: 600; }
+.pp-data-table td, .pp-data-table th { padding: 12px; min-width: 90px; }
+.pp-data-table th:first-child { min-width: 130px; }
+.pp-pagination { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; color: var(--color-secondary-text); }
+.pp-progress-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pp-progress-chart { display: block; width: 100%; height: auto; max-height: 340px; border-radius: var(--radius-control); background: var(--color-background); }
+.pp-chart-grid { stroke: var(--color-border); stroke-width: 1; }
+.pp-chart-line { fill: none; stroke: var(--color-primary); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.pp-chart-dot { fill: var(--color-primary); stroke: var(--color-white); stroke-width: 1; }
+.pp-chart-dates { display: flex; justify-content: space-between; gap: 12px; color: var(--color-secondary-text); font-size: 13px; margin-top: 6px; }
+@media (max-width: 991px) { .pp-progress-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 575px) {
+    .pp-filter, .pp-filter .field-group { width: 100%; max-width: none; }
+    .pp-filter .field-group { flex-basis: 100%; }
+    .pp-filter .btn { width: 100%; }
+    .pp-history-card { padding: 12px; }
+    .pp-history-actions { width: 100%; }
+    .pp-data-table th, .pp-data-table td { padding: 9px; }
+    .pp-progress-grid { gap: 10px; }
+    .pp-progress-grid .stat-card { min-width: 0; }
+}
+
+.pp-chart-label { fill: var(--color-secondary-text); font-size: 15px; }
+@media (max-width: 420px) { .pp-progress-grid { grid-template-columns: minmax(0, 1fr); } .pp-progress-grid .stat-card { min-height: auto; } }

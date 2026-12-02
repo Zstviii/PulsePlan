@@ -50,7 +50,7 @@ def run_seed(reset: bool = False) -> None:
     User = get_user_model()
 
     with transaction.atomic():
-        user, created = User.objects.select_for_update().get_or_create(
+        user, created = User.objects.get_or_create(
             username=DEMO_USERNAME,
             defaults={"email": "demo@pulseplan.local", "first_name": "Алексей"},
         )
@@ -91,7 +91,6 @@ def run_seed(reset: bool = False) -> None:
             ],
         )
         DailyCalories.objects.create(
-            user=user,
             workout=w1,
             date=monday,
             calories_burned=320,

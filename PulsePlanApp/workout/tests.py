@@ -96,7 +96,7 @@ class WorkoutOwnershipTests(TestCase):
         self.alice_workout.status = Workout.Status.COMPLETED
         self.alice_workout.save(update_fields=["status"])
         calorie = DailyCalories.objects.create(
-            user=self.alice,
+
             workout=self.alice_workout,
             calories_burned=300,
         )
@@ -239,7 +239,7 @@ class WorkoutOwnershipTests(TestCase):
         self.alice_workout.status = Workout.Status.COMPLETED
         self.alice_workout.save(update_fields=["status"])
         DailyCalories.objects.create(
-            user=self.alice,
+
             workout=self.alice_workout,
             calories_burned=300,
         )
@@ -261,7 +261,7 @@ class WorkoutOwnershipTests(TestCase):
         self.alice_workout.exercises.create(name="Присед", sets=3, reps=10)
         self.alice_workout.exercises.create(name="Жим", sets=3, reps=8)
         DailyCalories.objects.create(
-            user=self.alice,
+
             workout=self.alice_workout,
             calories_burned=300,
         )
@@ -286,7 +286,7 @@ class WorkoutOwnershipTests(TestCase):
         self.assertEqual(dashboard.context["total_completed_workouts"], 0)
         self.assertEqual(dashboard.context["selected_day_total_calories"], 50)
 
-    def test_calorie_entry_is_hidden_from_totals_when_status_is_reverted(self):
+    def test_calorie_entry_is_removed_when_status_is_reverted(self):
         self.client.force_login(self.alice)
         self.alice_workout.status = Workout.Status.COMPLETED
         self.alice_workout.save(update_fields=["status"])
@@ -307,9 +307,9 @@ class WorkoutOwnershipTests(TestCase):
         ).context["selected_day_total_calories"]
 
         self.assertEqual(hidden_total, 0)
-        self.assertEqual(restored_total, 300)
+        self.assertEqual(restored_total, 0)
         self.assertEqual(
-            DailyCalories.objects.filter(workout=self.alice_workout).count(), 1
+            DailyCalories.objects.filter(workout=self.alice_workout).count(), 0
         )
 
     def test_owner_can_edit_existing_exercise_without_creating_another(self):
@@ -515,7 +515,7 @@ class CalendarAndSeedTests(TestCase):
             {"date": future_date.isoformat(), "calories_burned": 250},
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(DailyCalories.objects.filter(user=self.user).count(), 0)
+        self.assertEqual(DailyCalories.for_user(self.user).count(), 0)
 
     def test_week_period_bounds_and_empty_week_flag(self):
         response = self.client.get(
@@ -677,10 +677,10 @@ class MidnightWorkoutTests(TestCase):
         )
 
         DailyCalories.objects.create(
-            user=self.user, workout=late_workout, calories_burned=250
+            workout=late_workout, calories_burned=250
         )
         DailyCalories.objects.create(
-            user=self.user, workout=early_workout, calories_burned=400
+            workout=early_workout, calories_burned=400
         )
 
         resp_day_one = self.client.get(
@@ -885,7 +885,7 @@ class ForeignDataAccessTests(TestCase):
             status=Workout.Status.COMPLETED,
         )
         self.owner_calorie = DailyCalories.objects.create(
-            user=self.owner,
+
             workout=self.owner_workout,
             calories_burned=550,
         )
@@ -920,7 +920,7 @@ class ForeignDataAccessTests(TestCase):
         )
         self.assertEqual(response.status_code, 404)
         self.assertEqual(
-            DailyCalories.objects.filter(user=self.intruder).count(), 0
+            DailyCalories.for_user(self.intruder).count(), 0
         )
 
         foreign_entry = DailyCalories(
@@ -951,7 +951,7 @@ class StatisticsPeriodBoundaryTests(TestCase):
             status=Workout.Status.COMPLETED,
         )
         DailyCalories.objects.create(
-            user=self.user, workout=w, calories_burned=kcal
+            workout=w, calories_burned=kcal
         )
         return w
 
@@ -1081,7 +1081,7 @@ class CalendarTransitionsAndLabelsTests(TestCase):
             {"date": future_date.isoformat(), "calories_burned": 300},
         )
         self.assertEqual(post_resp.status_code, 200)
-        self.assertEqual(DailyCalories.objects.filter(user=self.user).count(), 0)
+        self.assertEqual(DailyCalories.for_user(self.user).count(), 0)
 
 
 class SeedScriptSafetyTests(TestCase):
@@ -1096,7 +1096,7 @@ class SeedScriptSafetyTests(TestCase):
             status=Workout.Status.COMPLETED,
         )
         self.regular_calorie = DailyCalories.objects.create(
-            user=self.regular_user,
+
             workout=self.regular_workout,
             calories_burned=420,
         )
@@ -1108,7 +1108,7 @@ class SeedScriptSafetyTests(TestCase):
         demo_user = User.objects.get(username=DEMO_USERNAME)
         workouts_count = Workout.objects.filter(user=demo_user).count()
         exercises_count = Exercise.objects.filter(workout__user=demo_user).count()
-        calories_count = DailyCalories.objects.filter(user=demo_user).count()
+        calories_count = DailyCalories.for_user(demo_user).count()
 
         self.assertEqual(workouts_count, 3)
         self.assertEqual(calories_count, 3)
@@ -1121,7 +1121,7 @@ class SeedScriptSafetyTests(TestCase):
             Exercise.objects.filter(workout__user=demo_user).count(), exercises_count
         )
         self.assertEqual(
-            DailyCalories.objects.filter(user=demo_user).count(), calories_count
+            DailyCalories.for_user(demo_user).count(), calories_count
         )
 
     @override_settings(DEBUG=True)
@@ -1195,7 +1195,7 @@ class StatisticsLabelsPeriodMatchTests(TestCase):
             status=Workout.Status.COMPLETED,
         )
         DailyCalories.objects.create(
-            user=self.user, workout=workout, calories_burned=kcal
+            workout=workout, calories_burned=kcal
         )
 
     def test_statistics_labels_across_month_and_year_boundaries(self):
@@ -1280,8 +1280,8 @@ class RemainingQaTasksTests(TestCase):
             ),
             status=Workout.Status.COMPLETED,
         )
-        DailyCalories.objects.create(user=self.user, workout=w_sun, calories_burned=220)
-        DailyCalories.objects.create(user=self.user, workout=w_mon, calories_burned=380)
+        DailyCalories.objects.create(workout=w_sun, calories_burned=220)
+        DailyCalories.objects.create(workout=w_mon, calories_burned=380)
 
         resp_sun = self.client.get(
             reverse("dashboard"), {"date": sunday_end.isoformat(), "mode": "week"}
@@ -1420,7 +1420,7 @@ class IntegrationAndFeaturesTests(TestCase):
         self.assertIn(resp_post.status_code, (200, 302))
         self.assertTrue(
             ExerciseResult.objects.filter(
-                user=self.user,
+                exercise__workout__user=self.user,
                 exercise=exercise,
                 set_number=1,
                 reps=10,
@@ -1494,8 +1494,8 @@ class IntegrationAndFeaturesTests(TestCase):
         self.assertFalse(ExerciseResult.objects.filter(exercise=exercise).exists())
         with self.assertRaises(ValidationError):
             ExerciseResult.objects.create(
-                user=self.user,
-                workout=workout,
+
+
                 exercise=exercise,
                 exercise_name=exercise.name,
                 set_number=1,
@@ -1503,54 +1503,22 @@ class IntegrationAndFeaturesTests(TestCase):
             )
 
     def test_exercise_result_rejects_foreign_workout_or_exercise(self):
-        own_workout = Workout.objects.create(
-            user=self.user, title="Моя тренировка", status=Workout.Status.COMPLETED
-        )
-        foreign_workout = Workout.objects.create(
-            user=self.other_user, title="Чужая тренировка", status=Workout.Status.COMPLETED
-        )
-        own_exercise = Exercise.objects.create(workout=own_workout, name="Жим")
-        foreign_exercise = Exercise.objects.create(workout=foreign_workout, name="Тяга")
+        foreign = Workout.objects.create(user=self.other_user, title="Чужая тренировка", status=Workout.Status.COMPLETED)
+        exercise = Exercise.objects.create(workout=foreign, name="Тяга")
+        response = self.client.post(reverse("exercise_result_add", args=[exercise.pk]),
+                                    {"set_number": 1, "reps": 8, "weight_kg": "10.0"})
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(ExerciseResult.objects.filter(exercise=exercise).exists())
+        self.assertNotIn("user", [field.name for field in ExerciseResult._meta.fields])
+        self.assertNotIn("workout", [field.name for field in ExerciseResult._meta.fields])
 
-        with self.assertRaises(ValidationError):
-            ExerciseResult.objects.create(
-                user=self.user,
-                workout=foreign_workout,
-                exercise=foreign_exercise,
-                exercise_name="Тяга",
-                set_number=1,
-                reps=8,
-            )
-        with self.assertRaises(ValidationError):
-            ExerciseResult.objects.create(
-                user=self.user,
-                workout=own_workout,
-                exercise=foreign_exercise,
-                exercise_name="Тяга",
-                set_number=1,
-                reps=8,
-            )
-        self.assertEqual(own_exercise.workout_id, own_workout.id)
-
-    def test_exercise_result_survives_exercise_deletion(self):
-        workout = Workout.objects.create(
-            user=self.user, title="История", status=Workout.Status.COMPLETED
-        )
+    def test_exercise_result_is_deleted_with_exercise(self):
+        workout = Workout.objects.create(user=self.user, title="История", status=Workout.Status.COMPLETED)
         exercise = Exercise.objects.create(workout=workout, name="Жим")
-        result = ExerciseResult.objects.create(
-            user=self.user, workout=workout, exercise=exercise,
-            exercise_name="Жим", set_number=1, reps=8,
-            weight_kg=Decimal("40.0"),
-        )
-
+        result = ExerciseResult.objects.create(exercise=exercise, exercise_name="Жим", set_number=1, reps=8)
         exercise.delete()
-        result.refresh_from_db()
-        self.assertIsNone(result.exercise_id)
-        self.assertTrue(ExerciseResult.objects.filter(id=result.id, user=self.user).exists())
-        payload = self.client.get(
-            reverse("export_user_data"), {"format": "json"}
-        ).json()
-        self.assertEqual(payload["exercise_results"][0]["exercise_name"], "Жим")
+        self.assertFalse(ExerciseResult.objects.filter(pk=result.pk).exists())
+        self.assertEqual(self.client.get(reverse("export_user_data"), {"format": "json"}).json()["exercise_results"], [])
 
     def test_workout_template_creation_and_usage(self):
         resp_create = self.client.post(
@@ -1743,12 +1711,12 @@ class IntegrationAndFeaturesTests(TestCase):
             workout=workout, name="Жим лёжа", sets=3, reps=8, weight_kg=Decimal("70.0")
         )
         ExerciseResult.objects.create(
-            user=self.user, workout=workout, exercise=exercise,
+            exercise=exercise,
             exercise_name=exercise.name, set_number=1, reps=7,
             weight_kg=Decimal("72.5"),
         )
         DailyCalories.objects.create(
-            user=self.user, workout=workout, calories_burned=425
+            workout=workout, calories_burned=425
         )
         template = WorkoutTemplate.objects.create(
             user=self.user, name="Мой шаблон", notes="Сохранять технику"
@@ -1766,14 +1734,10 @@ class IntegrationAndFeaturesTests(TestCase):
         TemplateExercise.objects.create(
             template=foreign_template, name="Чужое упражнение"
         )
-        invalid_foreign_result = ExerciseResult(
-            user=self.user,
-            workout=foreign_workout,
-            exercise_name="Чужой результат",
-            set_number=1,
-            reps=5,
-        )
-        ExerciseResult.objects.bulk_create([invalid_foreign_result])
+        foreign_workout.status = Workout.Status.COMPLETED
+        foreign_workout.save(update_fields=["status"])
+        foreign_exercise = Exercise.objects.create(workout=foreign_workout, name="Чужой результат")
+        ExerciseResult.objects.create(exercise=foreign_exercise, exercise_name="Чужой результат", set_number=1, reps=5)
 
         response = self.client.get(reverse("export_user_data"), {"format": "json"})
         self.assertEqual(response.status_code, 200)
@@ -1819,7 +1783,7 @@ class IntegrationAndFeaturesTests(TestCase):
         self.assertEqual(selected_payload["schema_version"], 1)
         self.assertEqual(
             selected_payload["records"][0]["id"],
-            ExerciseResult.objects.get(workout=workout).pk,
+            ExerciseResult.objects.get(exercise__workout=workout).pk,
         )
         self.assertNotIn(
             "Чужой результат",
@@ -1853,11 +1817,11 @@ class IntegrationAndFeaturesTests(TestCase):
         )
         own_exercise = Exercise.objects.create(workout=own_workout, name="Жим")
         ExerciseResult.objects.create(
-            user=self.user, workout=own_workout, exercise=own_exercise,
+            exercise=own_exercise,
             exercise_name="Жим", set_number=1, reps=5,
         )
         DailyCalories.objects.create(
-            user=self.user, workout=own_workout, calories_burned=300
+            workout=own_workout, calories_burned=300
         )
         own_template = WorkoutTemplate.objects.create(user=self.user, name="Удалить")
         TemplateExercise.objects.create(template=own_template, name="Тяга")
@@ -1866,7 +1830,7 @@ class IntegrationAndFeaturesTests(TestCase):
         )
         other_exercise = Exercise.objects.create(workout=other_workout, name="Оставить")
         ExerciseResult.objects.create(
-            user=self.other_user, workout=other_workout, exercise=other_exercise,
+            exercise=other_exercise,
             exercise_name="Оставить", set_number=1, reps=5,
         )
 
@@ -1905,12 +1869,12 @@ class IntegrationAndFeaturesTests(TestCase):
         self.assertTrue(User.objects.filter(id=self.user.id).exists())
         self.assertFalse(Workout.objects.filter(user=self.user).exists())
         self.assertFalse(Exercise.objects.filter(workout__user=self.user).exists())
-        self.assertFalse(ExerciseResult.objects.filter(user=self.user).exists())
-        self.assertFalse(DailyCalories.objects.filter(user=self.user).exists())
+        self.assertFalse(ExerciseResult.objects.filter(exercise__workout__user=self.user).exists())
+        self.assertFalse(DailyCalories.for_user(self.user).exists())
         self.assertFalse(WorkoutTemplate.objects.filter(user=self.user).exists())
         self.assertFalse(TemplateExercise.objects.filter(template__user=self.user).exists())
         self.assertTrue(Workout.objects.filter(id=other_workout.id).exists())
-        self.assertTrue(ExerciseResult.objects.filter(user=self.other_user).exists())
+        self.assertTrue(ExerciseResult.objects.filter(exercise__workout__user=self.other_user).exists())
 
     def test_full_account_deletion_removes_owned_records_and_keeps_other_users(self):
         workout = Workout.objects.create(
@@ -1918,11 +1882,11 @@ class IntegrationAndFeaturesTests(TestCase):
         )
         exercise = Exercise.objects.create(workout=workout, name="Присед")
         ExerciseResult.objects.create(
-            user=self.user, workout=workout, exercise=exercise,
+            exercise=exercise,
             exercise_name="Присед", set_number=1, reps=5,
         )
         DailyCalories.objects.create(
-            user=self.user, workout=workout, calories_burned=250
+            workout=workout, calories_burned=250
         )
         template = WorkoutTemplate.objects.create(user=self.user, name="Мой шаблон")
         TemplateExercise.objects.create(template=template, name="Планка")
@@ -1942,8 +1906,8 @@ class IntegrationAndFeaturesTests(TestCase):
         self.assertFalse(User.objects.filter(id=other_user_id).exists())
         self.assertFalse(Workout.objects.filter(user_id=other_user_id).exists())
         self.assertFalse(Exercise.objects.filter(workout__user_id=other_user_id).exists())
-        self.assertFalse(ExerciseResult.objects.filter(user_id=other_user_id).exists())
-        self.assertFalse(DailyCalories.objects.filter(user_id=other_user_id).exists())
+        self.assertFalse(ExerciseResult.objects.filter(exercise__workout__user_id=other_user_id).exists())
+        self.assertFalse(DailyCalories.for_user(other_user_id).exists())
         self.assertFalse(WorkoutTemplate.objects.filter(user_id=other_user_id).exists())
         self.assertTrue(User.objects.filter(id=self.other_user.id).exists())
         self.assertTrue(Workout.objects.filter(id=other_workout.id).exists())
@@ -1963,29 +1927,15 @@ class IntegrationAndFeaturesTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertTrue(User.objects.filter(id=self.user.id).exists())
 
-    def test_data_deletion_preserves_foreign_results_linked_to_owned_workout(self):
-        workout = Workout.objects.create(user=self.user, title="Моя тренировка")
-        foreign_result = ExerciseResult(
-            user=self.other_user,
-            workout=workout,
-            exercise_name="Некорректная историческая запись",
-            set_number=1,
-            reps=5,
-        )
-        ExerciseResult.objects.bulk_create([foreign_result])
-
-        response = self.client.post(
-            reverse("delete_user_data"),
-            data={
-                "scope": "data_only",
-                "password": "Password123!",
-                "confirmation": "УДАЛИТЬ",
-                "backup_confirmed": "on",
-            },
-        )
+    def test_data_deletion_preserves_foreign_results(self):
+        workout = Workout.objects.create(user=self.other_user, title="Чужая", status=Workout.Status.COMPLETED)
+        exercise = Exercise.objects.create(workout=workout, name="Чужая тяга")
+        foreign_result = ExerciseResult.objects.create(exercise=exercise, exercise_name=exercise.name, set_number=1, reps=5)
+        response = self.client.post(reverse("delete_user_data"), {
+            "scope": "data_only", "password": "Password123!", "confirmation": "УДАЛИТЬ", "backup_confirmed": "on",
+        })
         self.assertEqual(response.status_code, 302)
-        self.assertTrue(Workout.objects.filter(id=workout.id).exists())
-        self.assertTrue(ExerciseResult.objects.filter(id=foreign_result.id).exists())
+        self.assertTrue(ExerciseResult.objects.filter(pk=foreign_result.pk).exists())
 
     def test_cascade_deletion_leaves_no_orphan_user_records(self):
         w = Workout.objects.create(
@@ -1996,9 +1946,9 @@ class IntegrationAndFeaturesTests(TestCase):
         )
         ex = Exercise.objects.create(workout=w, name="Подтягивания", sets=3, reps=8)
         ExerciseResult.objects.create(
-            user=self.user, workout=w, exercise=ex, exercise_name=ex.name, set_number=1, reps=8
+            exercise=ex, exercise_name=ex.name, set_number=1, reps=8
         )
-        DailyCalories.objects.create(user=self.user, workout=w, calories_burned=310)
+        DailyCalories.objects.create(workout=w, calories_burned=310)
 
         tpl = WorkoutTemplate.objects.create(user=self.user, name="Шаблон на удаление")
         TemplateExercise.objects.create(template=tpl, name="Отжимания", sets=3, reps=15)
@@ -2008,8 +1958,8 @@ class IntegrationAndFeaturesTests(TestCase):
 
         self.assertFalse(Workout.objects.filter(user_id=user_id).exists())
         self.assertFalse(Exercise.objects.filter(workout__user_id=user_id).exists())
-        self.assertFalse(ExerciseResult.objects.filter(user_id=user_id).exists())
-        self.assertFalse(DailyCalories.objects.filter(user_id=user_id).exists())
+        self.assertFalse(ExerciseResult.objects.filter(exercise__workout__user_id=user_id).exists())
+        self.assertFalse(DailyCalories.for_user(user_id).exists())
         self.assertFalse(WorkoutTemplate.objects.filter(user_id=user_id).exists())
         self.assertFalse(TemplateExercise.objects.filter(template__user_id=user_id).exists())
 
