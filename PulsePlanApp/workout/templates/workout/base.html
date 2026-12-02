@@ -25,6 +25,8 @@
                 {% with route=request.resolver_match.url_name %}
                     {% if user.is_authenticated %}
                         <a class="nav-link" href="{% url 'dashboard' %}" {% if route == 'dashboard' %}aria-current="page"{% endif %}>Календарь</a>
+                        <a class="nav-link" href="{% url 'history' %}" {% if route == 'history' %}aria-current="page"{% endif %}>История</a>
+                        <a class="nav-link" href="{% url 'progress' %}" {% if route == 'progress' %}aria-current="page"{% endif %}>Прогресс</a>
                         <a class="nav-link" href="{% url 'template_list' %}" {% if route == 'template_list' %}aria-current="page"{% endif %}>Шаблоны</a>
                         <a class="nav-link" href="{% url 'settings' %}" {% if route == 'settings' or route == 'account_data' or route == 'export_data' %}aria-current="page"{% endif %}>Настройки</a>
                         <form method="post" action="{% url 'logout' %}" class="m-0">

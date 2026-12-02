@@ -200,7 +200,7 @@
 
                             <div class="workout-tools">
                                 <div class="status-actions" role="group" aria-label="Статус тренировки">
-                                    <form method="post" action="{% url 'workout_toggle_status' workout.id %}">
+                                    <form method="post" action="{% url 'workout_toggle_status' workout.id %}"{% if workout.status == 'completed' %} data-actuals-cancel{% endif %}>
                                         {% csrf_token %}
                                         <input type="hidden" name="mode" value="{{ view_mode }}">
                                         <button type="submit" name="status" value="planned"
@@ -212,7 +212,7 @@
                                         <button type="submit" name="status" value="completed"
                                                 class="status-action {% if workout.status == 'completed' %}selected{% endif %}" aria-label="Отметить выполненной" title="Выполнена">✓</button>
                                     </form>
-                                    <form method="post" action="{% url 'workout_toggle_status' workout.id %}">
+                                    <form method="post" action="{% url 'workout_toggle_status' workout.id %}"{% if workout.status == 'completed' %} data-actuals-cancel{% endif %}>
                                         {% csrf_token %}
                                         <input type="hidden" name="mode" value="{{ view_mode }}">
                                         <button type="submit" name="status" value="skipped"
@@ -286,8 +286,9 @@
                                                 aria-controls="edit-exercise-{{ ex.id }}"
                                                 aria-label="Редактировать {{ ex.name }}">✎</button>
                                         <a href="{% url 'exercise_history' ex.id %}" class="small-link" title="История результатов">История</a>
+                                        {% if workout.status == 'completed' %}<a href="{% url 'exercise_result_add' ex.id %}" class="small-link" title="Записать фактический подход">Записать</a>{% endif %}
                                         <form method="post" action="{% url 'exercise_delete' ex.id %}" class="m-0"
-                                              data-delete-title="{{ ex.name }}">
+                                              data-delete-title="{{ ex.name }}" data-delete-warning="Будут удалены результаты подходов этого упражнения.">
                                             {% csrf_token %}
                                             <input type="hidden" name="mode" value="{{ view_mode }}">
                                             <button type="submit" class="mini-icon-button mini-icon-danger" aria-label="Удалить {{ ex.name }}">×</button>
