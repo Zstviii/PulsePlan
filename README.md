@@ -136,6 +136,8 @@ DJANGO_CSRF_TRUSTED_ORIGINS=https://pulseplan.treidendev.ru
 DJANGO_LOGIN_TRUSTED_PROXY_IPS=127.0.0.1
 ```
 
+Для описанной схемы с Nginx и upstream `127.0.0.1:8000` production по умолчанию доверяет только прокси `127.0.0.1`. Если Gunicorn видит другой peer IP, явно задайте фактические адреса в `DJANGO_LOGIN_TRUSTED_PROXY_IPS`. Пустое значение в production запрещено, чтобы приложение не запускалось с неполным ограничением входа.
+
 ### Почта для сброса пароля
 
 В `.env.example` для локальной разработки включён `console.EmailBackend`: письма выводятся в консоль и не отправляются адресату. Для production замените эту строку в `.env` на SMTP-настройки провайдера:
@@ -201,6 +203,7 @@ DJANGO_SECRET_KEY=<длинный-случайный-секретный-ключ
 DJANGO_DEBUG=False
 DJANGO_ALLOWED_HOSTS=pulseplan.treidendev.ru
 DJANGO_CSRF_TRUSTED_ORIGINS=https://pulseplan.treidendev.ru
+DJANGO_LOGIN_TRUSTED_PROXY_IPS=127.0.0.1
 ```
 
 Если в обновлении затрагивается `config/settings.py`, можно сохранить текущий файл с закрытыми правами до `git pull`:
@@ -273,9 +276,10 @@ curl --fail -sS -o /dev/null -w 'HTTP %{http_code}\n' https://pulseplan.treidend
 
 - DNS `pulseplan.treidendev.ru` должен вести на сервер; сертификат TLS должен быть установлен и проверен.
 - Nginx завершает HTTPS, перенаправляет HTTP на HTTPS и проксирует приложение на `127.0.0.1:8000`.
-- Для upstream Nginx должен передавать исходный `Host`, `X-Forwarded-For` и выставлять `X-Forwarded-Proto $scheme`. Входящий от клиента `X-Forwarded-Proto` нужно перезаписывать, а не принимать как доверенный.
-- Для ограничения входа по IP добавьте в тот же блок проксирования Nginx директиву `proxy_set_header X-Real-IP $remote_addr;`. В `DJANGO_LOGIN_TRUSTED_PROXY_IPS` укажите адреса Nginx, с которых Gunicorn получает запросы. Если локальный прокси ещё не настроен, действует общий лимит по имени пользователя.
-- Порт Gunicorn не должен быть открыт извне. Nginx должен отдавать собранную статику из `PulsePlanApp/staticfiles/` по URL-префиксу `/static/`.
+- В `location`, проксирующий запросы к Gunicorn, установите заголовки из [`deploy/nginx/pulseplan-proxy-headers.conf`](./deploy/nginx/pulseplan-proxy-headers.conf). В частности, Nginx обязан перезаписывать `X-Real-IP` значением `$remote_addr`, а не передавать значение клиента. Также перезаписывайте `X-Forwarded-Proto`; Django использует его для распознавания HTTPS. `X-Forwarded-For` в шаблоне также перезаписывается, чтобы не сохранять подставленную клиентом цепочку.
+- В `DJANGO_LOGIN_TRUSTED_PROXY_IPS` укажите точные IP-адреса Nginx, с которых Gunicorn получает запросы. Настройка заголовков и список доверенных адресов должны соответствовать друг другу. При production-запросе от loopback-прокси, отсутствующего в этом списке, или при отсутствии/некорректном `X-Real-IP` приложение выдаст явную ошибку, а не отключит лимитирование по источнику.
+- После изменения конфигурации проверьте её командой `nginx -t` и перезагрузите Nginx штатным способом. Порт Gunicorn не должен быть открыт извне: иначе клиенты смогут обходить Nginx и доверенные заголовки.
+- Nginx должен отдавать собранную статику из `PulsePlanApp/staticfiles/` по URL-префиксу `/static/`.
 - Конфигурации Nginx и systemd, пользователь процесса, права на SQLite и резервное копирование согласуются с администратором сервера; этот репозиторий не управляет ими. Без административных прав graceful reload возможен только если главный процесс Gunicorn принадлежит пользователю `pulseplan`; иначе перезапуск должен выполнить администратор.
 
 ### Проверка опубликованного сайта

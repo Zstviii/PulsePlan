@@ -8,6 +8,7 @@ from unicodedata import normalize
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ImproperlyConfigured
 from django.db import OperationalError, connection, models, transaction
 from django.shortcuts import render
 from django.utils import timezone
@@ -36,11 +37,18 @@ def _parse_ip(raw):
 def _source_ip(request):
     peer = _parse_ip(request.META.get("REMOTE_ADDR"))
     if peer in settings.LOGIN_TRUSTED_PROXY_IPS:
-        return _parse_ip(request.META.get("HTTP_X_REAL_IP"))
+        client = _parse_ip(request.META.get("HTTP_X_REAL_IP"))
+        if client is None:
+            raise ImproperlyConfigured(
+                "Доверенный прокси не передал корректный X-Real-IP; настройте Nginx на перезапись заголовка."
+            )
+        return client
     if peer and (settings.DEBUG or not peer.is_loopback):
         return peer
-    # A production loopback peer may be the shared proxy. Keep the account limit
-    # without treating all its visitors as a single source until it is configured.
+    if peer and peer.is_loopback:
+        raise ImproperlyConfigured(
+            "Адрес прокси из REMOTE_ADDR отсутствует в DJANGO_LOGIN_TRUSTED_PROXY_IPS."
+        )
     return None
 
 

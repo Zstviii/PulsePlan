@@ -1,4 +1,9 @@
+import os
 import re
+import subprocess
+import sys
+from ipaddress import ip_address
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
@@ -7,11 +12,63 @@ from django.urls import reverse
 
 DOMAIN = "pulseplan.treidendev.ru"
 DOMAIN_ORIGIN = f"https://{DOMAIN}"
+PROJECT_DIR = Path(__file__).resolve().parents[1]
+
+
+class ProductionProxyConfigurationTests(TestCase):
+    def test_production_defaults_to_documented_local_proxy(self):
+        env = os.environ.copy()
+        env.update({
+            "DJANGO_SECRET_KEY": "config-check-only",
+            "DJANGO_DEBUG": "False",
+            "DJANGO_ALLOWED_HOSTS": "localhost",
+        })
+        env.pop("DJANGO_LOGIN_TRUSTED_PROXY_IPS", None)
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import config.settings; "
+                "print('127.0.0.1' in {str(ip) for ip in config.settings.LOGIN_TRUSTED_PROXY_IPS})",
+            ],
+            cwd=PROJECT_DIR,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("True", result.stdout)
+
+    def test_production_requires_trusted_proxy_addresses(self):
+        env = os.environ.copy()
+        env.update({
+            "DJANGO_SECRET_KEY": "config-check-only",
+            "DJANGO_DEBUG": "False",
+            "DJANGO_ALLOWED_HOSTS": "localhost",
+            "DJANGO_LOGIN_TRUSTED_PROXY_IPS": "",
+        })
+        result = subprocess.run(
+            [sys.executable, "-c", "import config.settings"],
+            cwd=PROJECT_DIR,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "В production необходимо указать адреса прокси в DJANGO_LOGIN_TRUSTED_PROXY_IPS.",
+            result.stderr,
+        )
 
 
 @override_settings(
     ALLOWED_HOSTS=[DOMAIN, "localhost"],
     CSRF_TRUSTED_ORIGINS=[DOMAIN_ORIGIN],
+    LOGIN_TRUSTED_PROXY_IPS={ip_address("127.0.0.1")},
     SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"),
     SECURE_SSL_REDIRECT=True,
     SESSION_COOKIE_SECURE=True,
@@ -39,6 +96,7 @@ class ProductionHTTPSBehaviorTests(TestCase):
             {"username": "https-user", "password": "StrongPassword123!"},
             HTTP_HOST=DOMAIN,
             HTTP_X_FORWARDED_PROTO="https",
+            HTTP_X_REAL_IP="192.0.2.1",
         )
 
         self.assertEqual(response.status_code, 302)
@@ -68,6 +126,7 @@ class ProductionHTTPSBehaviorTests(TestCase):
             post_data,
             HTTP_HOST="localhost",
             HTTP_X_FORWARDED_PROTO="https",
+            HTTP_X_REAL_IP="192.0.2.1",
             HTTP_ORIGIN=DOMAIN_ORIGIN,
         )
         self.assertEqual(accepted.status_code, 302)
@@ -90,6 +149,7 @@ class ProductionHTTPSBehaviorTests(TestCase):
             },
             HTTP_HOST="localhost",
             HTTP_X_FORWARDED_PROTO="https",
+            HTTP_X_REAL_IP="192.0.2.1",
             HTTP_ORIGIN="https://attacker.example",
         )
         self.assertEqual(rejected.status_code, 403)

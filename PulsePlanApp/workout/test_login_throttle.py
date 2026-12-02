@@ -10,6 +10,7 @@ from .login_throttle import _retry_table_lock
 
 from django.contrib.auth import SESSION_KEY, get_user_model
 from django.core import mail
+from django.core.exceptions import ImproperlyConfigured
 from django.db import connections
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
@@ -115,6 +116,17 @@ class LoginThrottleTests(TestCase):
             429,
         )
 
+    def test_untrusted_client_cannot_spoof_x_real_ip_to_rotate_sources(self):
+        for index in range(PAIR_LIMIT):
+            self.login(source="198.51.100.10", HTTP_X_REAL_IP=f"192.0.2.{index + 1}")
+
+        blocked = self.login(
+            source="198.51.100.10",
+            HTTP_X_REAL_IP="192.0.2.200",
+            password=self.password,
+        )
+        self.assertEqual(blocked.status_code, 429)
+
     def test_get_incomplete_form_and_failed_csrf_do_not_consume_limit(self):
         self.assertEqual(self.client.get(reverse("login")).status_code, 200)
         self.assertEqual(self.client.get(reverse("admin:login")).status_code, 200)
@@ -125,11 +137,16 @@ class LoginThrottleTests(TestCase):
         self.assertEqual(denied.status_code, 403)
         self.assertFalse(LoginAttemptBucket.objects.exists())
 
-    @override_settings(DEBUG=False)
-    def test_unconfigured_loopback_proxy_keeps_the_account_limit(self):
-        for _ in range(ACCOUNT_LIMIT):
-            self.assertEqual(self.login(source="127.0.0.1").status_code, 200)
-        self.assertEqual(self.login(source="127.0.0.1", password=self.password).status_code, 429)
+    @override_settings(DEBUG=False, LOGIN_TRUSTED_PROXY_IPS=set())
+    def test_untrusted_loopback_proxy_fails_explicitly(self):
+        with self.assertRaises(ImproperlyConfigured):
+            self.login(source="127.0.0.1")
+
+    @override_settings(LOGIN_TRUSTED_PROXY_IPS={ip_address("127.0.0.1")})
+    def test_trusted_proxy_must_supply_a_valid_client_ip(self):
+        for header in ({}, {"HTTP_X_REAL_IP": "not-an-ip"}):
+            with self.subTest(header=header), self.assertRaises(ImproperlyConfigured):
+                self.login(source="127.0.0.1", **header)
 
     def test_password_reset_can_send_email_during_login_limit(self):
         for _ in range(PAIR_LIMIT):

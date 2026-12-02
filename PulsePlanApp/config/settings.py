@@ -47,14 +47,23 @@ CSRF_TRUSTED_ORIGINS = [
     if origin.strip()
 ]
 
+_raw_trusted_proxy_ips = os.environ.get("DJANGO_LOGIN_TRUSTED_PROXY_IPS")
+if _raw_trusted_proxy_ips is None:
+    _raw_trusted_proxy_ips = "" if DEBUG else "127.0.0.1"
+
 try:
     LOGIN_TRUSTED_PROXY_IPS = {
         ip_address(value.strip())
-        for value in os.environ.get("DJANGO_LOGIN_TRUSTED_PROXY_IPS", "").split(",")
+        for value in _raw_trusted_proxy_ips.split(",")
         if value.strip()
     }
 except ValueError as error:
     raise ImproperlyConfigured("DJANGO_LOGIN_TRUSTED_PROXY_IPS должен содержать IP-адреса прокси.") from error
+
+if not DEBUG and not LOGIN_TRUSTED_PROXY_IPS:
+    raise ImproperlyConfigured(
+        "В production необходимо указать адреса прокси в DJANGO_LOGIN_TRUSTED_PROXY_IPS."
+    )
 
 if not ALLOWED_HOSTS:
     if DEBUG:

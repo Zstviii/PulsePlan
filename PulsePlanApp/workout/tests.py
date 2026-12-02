@@ -548,6 +548,7 @@ class AuthAndDashboardTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertTrue(User.objects.filter(username="newuser").exists())
 
+    @override_settings(DEBUG=True)
     def test_user_login(self):
         User.objects.create_user(**self.user_data)
         response = self.client.post(reverse("login"), self.user_data)
