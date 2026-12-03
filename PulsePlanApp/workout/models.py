@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, router, transaction
+from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 
 
@@ -75,10 +76,6 @@ class Workout(models.Model):
             if (update_fields is None or "status" in update_fields) and self.status != self.Status.COMPLETED:
                 self.calorie_entries.using(database).all().delete()
                 ExerciseResult.objects.using(database).filter(exercise__workout=self).delete()
-            if update_fields is None or "scheduled_at" in update_fields:
-                workout_date = timezone.localtime(self.scheduled_at).date()
-                self.calorie_entries.using(database).exclude(date=workout_date).update(date=workout_date)
-                ExerciseResult.objects.using(database).filter(exercise__workout=self).update(performed_at=self.scheduled_at)
 
     @property
     def total_calories(self) -> int:
@@ -132,9 +129,16 @@ class Exercise(models.Model):
         weight_label = f"{self.weight_kg} кг" if self.weight_kg > 0 else "свой вес"
         return f"{self.name}: {self.sets}×{self.reps} ({weight_label})"
 
+    def clean(self):
+        super().clean()
+        if self.pk and isinstance(self.sets, int) and self.results.filter(set_number__gt=self.sets).exists():
+            raise ValidationError({"sets": "Нельзя уменьшить число подходов ниже уже записанного результата."})
+
     def save(self, *args, **kwargs):
-        self.full_clean()
-        super().save(*args, **kwargs)
+        database = kwargs.get("using") or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=database):
+            self.full_clean()
+            super().save(*args, **kwargs)
 
 
 class DailyCalories(models.Model):
@@ -155,7 +159,7 @@ class DailyCalories(models.Model):
         related_name="calorie_entries",
         verbose_name="Связанная тренировка",
     )
-    date = models.DateField("Дата учёта", default=timezone.localdate, db_index=True)
+    activity_date = models.DateField("Дата самостоятельной активности", null=True, blank=True, db_index=True)
     calories_burned = models.PositiveIntegerField(
         "Потрачено ккал",
         validators=[MinValueValidator(1), MaxValueValidator(20000)],
@@ -171,7 +175,7 @@ class DailyCalories(models.Model):
     class Meta:
         verbose_name = "Запись калорий"
         verbose_name_plural = "Записи калорий"
-        ordering = ["-date", "-created_at"]
+        ordering = ["-created_at"]
         constraints = [
             models.UniqueConstraint(
                 fields=["workout"],
@@ -180,11 +184,26 @@ class DailyCalories(models.Model):
             ),
             models.CheckConstraint(condition=(models.Q(user__isnull=False, workout__isnull=True) | models.Q(user__isnull=True, workout__isnull=False)), name="calorie_exactly_one_owner"),
             models.CheckConstraint(condition=models.Q(calories_burned__range=(1, 20000)), name="calorie_amount_range"),
+            models.CheckConstraint(condition=(models.Q(workout__isnull=True, activity_date__isnull=False) | models.Q(workout__isnull=False, activity_date__isnull=True)), name="calorie_activity_date_only"),
         ]
 
     @classmethod
     def for_user(cls, user):
-        return cls.objects.filter(models.Q(user=user) | models.Q(workout__user=user))
+        return (cls.objects.filter(models.Q(user=user) | models.Q(workout__user=user))
+                .annotate(effective_date=Coalesce(TruncDate("workout__scheduled_at"), "activity_date"))
+                .order_by("-effective_date", "-created_at"))
+
+    @property
+    def date(self):
+        """Дата записи: источник истины для тренировки — Workout.scheduled_at."""
+        if self.workout_id:
+            return timezone.localtime(self.workout.scheduled_at).date()
+        return self.activity_date
+
+    @date.setter
+    def date(self, value):
+        # Совместимость с существующим кодом создания самостоятельной активности.
+        self.activity_date = value if not self.workout_id else None
 
     def clean(self):
         super().clean()
@@ -197,19 +216,21 @@ class DailyCalories(models.Model):
                 {"workout": "Калории можно привязать только к завершённой тренировке."}
             )
         if self.date and self.date > timezone.localdate() and (not self.workout_id or not self.pk):
-            raise ValidationError({"date": "Нельзя добавить запись калорий за будущую дату."})
+            raise ValidationError({"activity_date": "Нельзя добавить запись калорий за будущую дату."})
 
     def save(self, *args, **kwargs):
         if not self.workout_id:
+            if self.activity_date is None:
+                self.activity_date = timezone.localdate()
             self.full_clean()
             return super().save(*args, **kwargs)
         database = kwargs.get("using") or router.db_for_write(type(self), instance=self)
         with transaction.atomic(using=database):
             self.workout = Workout.objects.using(database).get(pk=self.workout_id)
-            self.date = timezone.localtime(self.workout.scheduled_at).date()
+            self.activity_date = None
             self.full_clean()
             if kwargs.get("update_fields") is not None:
-                kwargs["update_fields"] = {*kwargs["update_fields"], "date"}
+                kwargs["update_fields"] = {*kwargs["update_fields"], "activity_date"}
             super().save(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -321,18 +342,16 @@ class ExerciseResult(models.Model):
     """Фактически выполненный подход для истории прогресса."""
 
     exercise = models.ForeignKey(Exercise, on_delete=models.CASCADE, related_name="results")
-    exercise_name = models.CharField("Упражнение", max_length=120)
     set_number = models.PositiveSmallIntegerField("Номер подхода", validators=[MinValueValidator(1), MaxValueValidator(100)])
     reps = models.PositiveSmallIntegerField("Повторения", validators=[MinValueValidator(1), MaxValueValidator(1000)])
     weight_kg = models.DecimalField(
         "Фактический вес (кг)", max_digits=5, decimal_places=1, default=Decimal("0.0"),
         validators=[MinValueValidator(Decimal("0.0")), MaxValueValidator(Decimal("999.9"))],
     )
-    performed_at = models.DateTimeField("Выполнено", default=timezone.now, db_index=True)
     created_at = models.DateTimeField("Создано", auto_now_add=True)
 
     class Meta:
-        ordering = ["-performed_at", "set_number"]
+        ordering = ["-exercise__workout__scheduled_at", "set_number", "id"]
         verbose_name = "Результат подхода"
         verbose_name_plural = "Результаты подходов"
         constraints = [
@@ -341,6 +360,14 @@ class ExerciseResult(models.Model):
             models.CheckConstraint(condition=models.Q(reps__range=(1, 1000)), name="result_reps_range"),
             models.CheckConstraint(condition=models.Q(weight_kg__range=(Decimal("0.0"), Decimal("999.9"))), name="result_weight_range"),
         ]
+
+    @property
+    def exercise_name(self):
+        return self.exercise.name
+
+    @property
+    def performed_at(self):
+        return self.exercise.workout.scheduled_at
 
     @property
     def workout(self):
@@ -352,12 +379,19 @@ class ExerciseResult(models.Model):
 
     def clean(self):
         super().clean()
-        if self.exercise_id and self.exercise.workout.status != Workout.Status.COMPLETED:
-            raise ValidationError({"exercise": "Результаты можно записывать только для выполненной тренировки."})
+        if self.exercise_id:
+            if self.exercise.workout.status != Workout.Status.COMPLETED:
+                raise ValidationError({"exercise": "Результаты можно записывать только для выполненной тренировки."})
+            if isinstance(self.set_number, int) and self.set_number > self.exercise.sets:
+                raise ValidationError({"set_number": f"Максимум {self.exercise.sets} подходов по плану упражнения."})
 
     def save(self, *args, **kwargs):
-        self.full_clean()
-        super().save(*args, **kwargs)
+        database = kwargs.get("using") or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=database):
+            if self.exercise_id:
+                self.exercise = Exercise.objects.using(database).select_related("workout").get(pk=self.exercise_id)
+            self.full_clean()
+            super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.exercise_name}: {self.set_number}-й подход, {self.reps}×{self.weight_kg} кг"

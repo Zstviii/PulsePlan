@@ -16,32 +16,36 @@
     </div>
 </section>
 
-<div class="stats-grid">
-    <article class="stat-card stat-card-selected-date">
-        <div class="stat-topline">
-            <span class="stat-label">Выбранная дата</span>
-            <span class="stat-icon">К</span>
-        </div>
-        <div class="stat-value stat-value-date">{{ selected_date|date:"d.m.Y" }}</div>
-        <div class="stat-footnote">{{ selected_day_workouts|length|workout_count }} за день</div>
-    </article>
-    <article class="stat-card stat-card-featured">
-        <div class="stat-topline">
-            <span class="stat-label">Расход калорий за {{ selected_date|date:"d.m.Y" }}</span>
-            <span class="stat-icon">ккал</span>
-        </div>
-        <div class="stat-value">{{ selected_day_total_calories }} <span>ккал</span></div>
-        <div class="stat-footnote">За неделю ({{ week_period_start|date:"d.m.Y" }} — {{ week_period_end|date:"d.m.Y" }}): <strong>{{ week_total_calories }} ккал</strong>{% if is_empty_week %} (нет активности){% endif %}</div>
-    </article>
-    <article class="stat-card">
-        <div class="stat-topline">
-            <span class="stat-label">Выполнено тренировок</span>
-            <span class="stat-icon">✓</span>
-        </div>
-        <div class="stat-value">{{ total_completed_workouts }} <span>выполнено</span></div>
-        <div class="stat-footnote">Завершённых тренировок за всё время</div>
-    </article>
-</div>
+<ul class="pp-disclosure-list pp-dashboard-stats" aria-label="Статистика тренировок и калорий">
+    <li><details class="pp-list-item">
+        <summary class="pp-list-summary">
+            <span class="pp-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c4 0 7-3 7-7 0-3-2-5-4-7 0 3-2 4-2 4 0-5-3-8-4-9 1 4-4 7-4 12 0 4 3 7 7 7Z"/><path d="M12 22a3 3 0 0 1-3-3c0-2 2-3 3-5 1 2 3 3 3 5a3 3 0 0 1-3 3Z"/></svg></span>
+            <span class="pp-list-copy"><span class="pp-list-title">Расход калорий за {{ selected_date|date:"d.m.Y" }}</span><span class="pp-list-description">За неделю: <strong>{{ week_total_calories }} ккал</strong>{% if is_empty_week %} (нет активности){% endif %}</span></span>
+            <strong class="pp-list-value">{{ selected_day_total_calories }} ккал</strong>
+        </summary>
+        <div class="pp-list-body"><dl class="pp-detail-list">
+            <div><dt>Калории тренировок за день</dt><dd>{{ selected_day_workout_calories }} ккал</dd></div>
+            <div><dt>Повседневная активность за день</dt><dd>{{ selected_day_activity_calories }} ккал</dd></div>
+            <div><dt>За неделю ({{ week_period_start|date:"d.m.Y" }} — {{ week_period_end|date:"d.m.Y" }}):</dt><dd>{{ week_total_calories }} ккал</dd></div>
+            <div><dt>Дней с расходом калорий за неделю</dt><dd>{{ week_active_days }} из 7</dd></div>
+        </dl><a class="small-link" href="{% url 'progress' %}">Подробнее в разделе «Прогресс»</a></div>
+    </details></li>
+    <li><details class="pp-list-item">
+        <summary class="pp-list-summary">
+            <span class="pp-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7v10m12-10v10M3 9v6m18-6v6M6 12h12M3 12h3m12 0h3"/></svg></span>
+            <span class="pp-list-copy"><span class="pp-list-title">Выполнено тренировок</span><span class="pp-list-description">Завершённых тренировок за всё время</span></span>
+            <strong class="pp-list-value">{{ total_completed_workouts }}</strong>
+        </summary>
+        <div class="pp-list-body"><dl class="pp-detail-list">
+            <div><dt>Тренировок на выбранный день</dt><dd>{{ selected_day_workouts|length }}</dd></div>
+            <div><dt>Выполнено за день</dt><dd>{{ day_completed_count }}</dd></div>
+            <div><dt>Всего тренировок за неделю</dt><dd>{{ week_workouts_count }}</dd></div>
+            <div><dt>Выполнено за неделю</dt><dd>{{ week_completed_count }}</dd></div>
+            <div><dt>Запланировано за неделю</dt><dd>{{ week_planned_count }}</dd></div>
+            <div><dt>Пропущено за неделю</dt><dd>{{ week_skipped_count }}</dd></div>
+        </dl><a class="small-link" href="{% url 'history' %}">Подробнее в разделе «История»</a></div>
+    </details></li>
+</ul>
 
 <section class="panel calendar-panel">
     <div class="panel-heading calendar-heading">
@@ -71,8 +75,8 @@
             </div>
             <a href="?date={{ today|date:'Y-m-d' }}&amp;mode={{ view_mode }}&amp;day={{ today|date:'j' }}" class="today-button" data-calendar-navigation>Сегодня</a>
             <div class="view-switch">
-                <a href="?date={{ selected_date|date:'Y-m-d' }}&amp;mode=week&amp;day={{ anchor_day }}" class="view-switch-item {% if view_mode == 'week' %}active{% endif %}" data-calendar-navigation>Неделя</a>
-                <a href="?date={{ selected_date|date:'Y-m-d' }}&amp;mode=month&amp;day={{ anchor_day }}" class="view-switch-item {% if view_mode == 'month' %}active{% endif %}" data-calendar-navigation>Месяц</a>
+                <a href="?date={{ selected_date|date:'Y-m-d' }}&amp;mode=week&amp;day={{ anchor_day }}" class="view-switch-item {% if view_mode == 'week' %}active{% endif %}" {% if view_mode == 'week' %}aria-current="true"{% endif %} data-calendar-navigation>Неделя</a>
+                <a href="?date={{ selected_date|date:'Y-m-d' }}&amp;mode=month&amp;day={{ anchor_day }}" class="view-switch-item {% if view_mode == 'month' %}active{% endif %}" {% if view_mode == 'month' %}aria-current="true"{% endif %} data-calendar-navigation>Месяц</a>
             </div>
         </div>
     </div>
@@ -181,6 +185,28 @@
                     </form>
                 </div>
 
+                <details class="pp-list-item pp-template-picker" id="use-template">
+                    <summary class="pp-list-summary"><span class="pp-list-copy"><span class="pp-list-title">Использовать шаблон</span><span class="pp-list-description">Создать тренировку на {{ selected_date|date:"d.m.Y" }} из готового плана</span></span></summary>
+                    <div class="pp-list-body">
+                        {% if usable_templates %}
+                        <form method="post" action="{% url 'template_apply' %}" class="form-grid create-workout-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="submission_token" value="{{ template_submission_token }}">
+                            <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+                            <input type="hidden" name="mode" value="{{ view_mode }}">
+                            <label class="field-group workout-title-field" for="dashboard-template"><span>Шаблон</span><select id="dashboard-template" class="form-select" name="template_id" required>
+                                {% for template in usable_templates %}<option value="{{ template.id }}">{{ template.name }} ({{ template.exercise_count }} упр.)</option>{% endfor %}
+                            </select></label>
+                            <label class="field-group" for="dashboard-template-time"><span>Время</span><input id="dashboard-template-time" class="form-control" type="time" name="time" value="18:30" required></label>
+                            <div class="field-actions"><button class="btn btn-primary-action" type="submit">Использовать шаблон</button></div>
+                        </form>
+                        {% else %}
+                            <p class="mb-2">Нет шаблонов с упражнениями. Сохраните готовую тренировку как шаблон или создайте новый.</p>
+                            <a class="btn btn-primary-action" href="{% url 'template_list' %}">Мои шаблоны</a>
+                        {% endif %}
+                    </div>
+                </details>
+
                 {% for workout in selected_day_workouts %}
                     <article class="workout-card" id="workout-{{ workout.id }}" tabindex="-1">
                         <header class="workout-card-header">
@@ -204,19 +230,19 @@
                                         {% csrf_token %}
                                         <input type="hidden" name="mode" value="{{ view_mode }}">
                                         <button type="submit" name="status" value="planned"
-                                                class="status-action {% if workout.status == 'planned' %}selected{% endif %}">План</button>
+                                                class="status-action {% if workout.status == 'planned' %}selected{% endif %}" aria-pressed="{% if workout.status == 'planned' %}true{% else %}false{% endif %}">План</button>
                                     </form>
                                     <form method="post" action="{% url 'workout_toggle_status' workout.id %}">
                                         {% csrf_token %}
                                         <input type="hidden" name="mode" value="{{ view_mode }}">
                                         <button type="submit" name="status" value="completed"
-                                                class="status-action {% if workout.status == 'completed' %}selected{% endif %}" aria-label="Отметить выполненной" title="Выполнена">✓</button>
+                                                class="status-action {% if workout.status == 'completed' %}selected{% endif %}" aria-pressed="{% if workout.status == 'completed' %}true{% else %}false{% endif %}" aria-label="Отметить выполненной" title="Выполнена">✓</button>
                                     </form>
                                     <form method="post" action="{% url 'workout_toggle_status' workout.id %}"{% if workout.status == 'completed' %} data-actuals-cancel{% endif %}>
                                         {% csrf_token %}
                                         <input type="hidden" name="mode" value="{{ view_mode }}">
                                         <button type="submit" name="status" value="skipped"
-                                                class="status-action {% if workout.status == 'skipped' %}selected{% endif %}">Пропуск</button>
+                                                class="status-action {% if workout.status == 'skipped' %}selected{% endif %}" aria-pressed="{% if workout.status == 'skipped' %}true{% else %}false{% endif %}">Пропуск</button>
                                     </form>
                                 </div>
 
@@ -234,6 +260,12 @@
                                 </form>
                             </div>
                         </header>
+                        <form class="pp-save-template" method="post" action="{% url 'template_save_workout' workout.id %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="mode" value="{{ view_mode }}">
+                            <button type="submit" class="btn btn-primary-action btn-compact"{% if not workout.exercises.all %} disabled{% endif %}>Сохранить как шаблон</button>
+                            {% if not workout.exercises.all %}<span class="small text-muted">Сначала добавьте упражнение.</span>{% endif %}
+                        </form>
 
                         <div class="collapse edit-area" id="edit-workout-{{ workout.id }}">
                             <form method="post" action="{% url 'workout_update' workout.id %}" class="form-surface form-grid form-grid-workout-edit">

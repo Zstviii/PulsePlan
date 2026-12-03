@@ -11,7 +11,7 @@
     <a href="{% url 'dashboard' %}" class="btn btn-secondary-action">← В календарь</a>
 </section>
 
-<section class="stats-grid" aria-label="Объём данных профиля">
+<section class="stats-grid pp-account-stats" aria-label="Объём данных профиля">
     <article class="stat-card">
         <div class="stat-topline"><span class="stat-label">Тренировки</span></div>
         <div class="stat-value">{{ workouts_count }}</div>
@@ -34,28 +34,22 @@
     </article>
 </section>
 
-<section class="content-grid">
-    <div class="content-main">
-        <section class="panel mb-4" id="recovery-email">
-            <div class="panel-heading"><h2 class="section-title">Данные аккаунта</h2></div>
-            <div class="panel-body">
-                <p>Укажите адрес, на который будет приходить ссылка для сброса пароля.</p>
+<ul class="pp-disclosure-list" aria-label="Разделы настроек">
+    <li><details class="pp-list-item" id="recovery-email"{% if recovery_form.errors %} open{% endif %}>
+        <summary class="pp-list-summary"><span class="pp-list-copy"><span class="pp-list-title">Данные аккаунта</span><span class="pp-list-description">Адрес для восстановления доступа</span></span></summary>
+        <div class="pp-list-body">
+            <p>Укажите адрес, на который будет приходить ссылка для сброса пароля.</p>
                 <form method="post" action="{% url 'recovery_email' %}" class="stacked-form auth-form">
                     {% csrf_token %}
                     {{ recovery_form.as_p }}
                     <button type="submit" class="btn btn-primary-action">Сохранить адрес</button>
                 </form>
-            </div>
-        </section>
-        <section class="panel mb-4">
-            <div class="panel-heading">
-                <div>
-                    <p class="eyebrow">РЕЗЕРВНАЯ КОПИЯ</p>
-                    <h2 class="section-title">Экспорт пользовательских данных</h2>
-                </div>
-            </div>
-            <div class="panel-body">
-                <p class="mb-3 text-muted">
+        </div>
+    </details></li>
+    <li><details class="pp-list-item" id="full-export">
+        <summary class="pp-list-summary"><span class="pp-list-copy"><span class="pp-list-title">Экспорт пользовательских данных</span><span class="pp-list-description">Все данные в JSON или CSV</span></span></summary>
+        <div class="pp-list-body">
+            <p class="mb-3 text-muted">
                     Скачай все свои тренировки, упражнения, историю подходов, шаблоны и записи калорий.
                     В экспорт попадают только данные аккаунта <strong>{{ user.username }}</strong>.
                 </p>
@@ -63,27 +57,19 @@
                     <a href="{% url 'export_user_data' %}?format=json" class="btn btn-primary-action">Скачать JSON (полный архив)</a>
                     <a href="{% url 'export_user_data' %}?format=csv" class="btn btn-secondary-action">Скачать CSV (для Excel)</a>
                 </div>
-            </div>
-        </section>
-        <section class="panel mb-4" id="period-export">
-            <div class="panel-heading"><h2 class="section-title">Экспорт за период</h2></div>
-            <div class="panel-body">
-                <p>Выберите период, данные и формат файла.</p>
+        </div>
+    </details></li>
+    <li><details class="pp-list-item" id="period-export">
+        <summary class="pp-list-summary"><span class="pp-list-copy"><span class="pp-list-title">Экспорт за период</span><span class="pp-list-description">Выбор дат, данных и формата</span></span></summary>
+        <div class="pp-list-body">
+            <p>Выберите период, данные и формат файла.</p>
                 {% include "workout/export.html" %}
-            </div>
-        </section>
-    </div>
-
-    <aside class="content-side">
-        <section class="panel danger-panel">
-            <div class="panel-heading">
-                <div>
-                    <p class="eyebrow danger-eyebrow">ОПАСНАЯ ЗОНА</p>
-                    <h2 class="section-title">Безопасное удаление данных</h2>
-                </div>
-            </div>
-            <div class="panel-body">
-                <p class="small text-muted mb-3">
+        </div>
+    </details></li>
+    <li><details class="pp-list-item pp-list-danger" id="safe-delete">
+        <summary class="pp-list-summary"><span class="pp-list-copy"><span class="pp-list-title">Безопасное удаление данных</span><span class="pp-list-description">Очистка истории или удаление аккаунта</span></span></summary>
+        <div class="pp-list-body">
+            <p class="small text-muted mb-3">
                     Действие необратимо. Перед удалением скачайте и сохраните резервную копию в JSON или CSV.
                     Для подтверждения потребуется пароль и слово <strong>УДАЛИТЬ</strong>.
                 </p>
@@ -127,9 +113,8 @@
                     </label>
                     <button type="submit" class="btn btn-danger-action w-100">Удалить аккаунт</button>
                 </form>
-            </div>
-        </section>
-    </aside>
-</section>
+        </div>
+    </details></li>
+</ul>
 
 {% endblock %}

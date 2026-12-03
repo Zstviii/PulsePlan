@@ -163,6 +163,10 @@ class ExerciseForm(forms.ModelForm):
 class DailyCaloriesForm(forms.ModelForm):
     """Форма добавления записи о потраченных калориях."""
 
+    date = forms.DateField(required=False, label="Дата учёта",
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+        error_messages={"invalid": "Некорректная дата."})
+
     workout_id = forms.IntegerField(
         required=False, label="Связанная тренировка", widget=forms.Select,
         min_value=1, max_value=2**63 - 1,
@@ -172,7 +176,6 @@ class DailyCaloriesForm(forms.ModelForm):
     class Meta:
         model = DailyCalories
         fields = ["date", "calories_burned", "activity_note"]
-        widgets = {"date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"})}
         error_messages = {
             "calories_burned": {
                 "required": "Укажите количество потраченных калорий.",
@@ -185,7 +188,8 @@ class DailyCaloriesForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["date"].required = False
+        if self.instance.pk:
+            self.initial.setdefault("date", self.instance.date)
         self.fields["activity_note"].required = False
 
     def clean_date(self):
@@ -198,6 +202,15 @@ class DailyCaloriesForm(forms.ModelForm):
         ):
             raise forms.ValidationError("Нельзя добавить запись калорий за будущую дату.")
         return target_date
+
+    def save(self, commit=True):
+        entry = super().save(commit=False)
+        if not entry.workout_id and "date" in self.cleaned_data:
+            entry.activity_date = self.cleaned_data["date"]
+        if commit:
+            entry.save()
+            self.save_m2m()
+        return entry
 
 
 class WorkoutTemplateForm(forms.ModelForm):
@@ -283,8 +296,12 @@ class ExerciseResultForm(forms.ModelForm):
             ),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, exercise=None, **kwargs):
         super().__init__(*args, **kwargs)
+        if exercise is not None:
+            self.fields["set_number"].max_value = exercise.sets
+            self.fields["set_number"].validators.append(MaxValueValidator(exercise.sets, message=f"Максимум {exercise.sets} подходов по плану упражнения."))
+            self.fields["set_number"].widget.attrs["max"] = exercise.sets
         first_invalid = True
         if self.is_bound and self.errors:
             for name, field in self.fields.items():

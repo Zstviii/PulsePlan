@@ -2,11 +2,11 @@ import calendar
 from datetime import date, timedelta
 from uuid import uuid4
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q, Sum
+from django.db.models import Count, Q, Sum
 from django.shortcuts import render
 from django.utils import timezone
 from ..forms import CALENDAR_MAX_DATE, CALENDAR_MIN_DATE
-from ..models import DailyCalories, Workout
+from ..models import DailyCalories, Workout, WorkoutTemplate
 from .common import _normalize_view_mode, _parse_anchor_day, _parse_selected_date, _shift_month
 
 
@@ -77,12 +77,12 @@ def dashboard_view(request):
         workouts_by_day.setdefault(w_date, []).append(w)
 
     calories_by_day_qs = (
-        DailyCalories.for_user(request.user).filter(date__range=(stats_range_start, stats_range_end))
+        DailyCalories.for_user(request.user).filter(effective_date__range=(stats_range_start, stats_range_end))
         .filter(Q(workout__isnull=True) | Q(workout__status=Workout.Status.COMPLETED))
-        .values("date")
+        .order_by().values("effective_date")
         .annotate(day_total=Sum("calories_burned"))
     )
-    calories_by_day = {row["date"]: row["day_total"] for row in calories_by_day_qs}
+    calories_by_day = {row["effective_date"]: row["day_total"] for row in calories_by_day_qs}
 
     calendar_weeks = []
     for week in month_weeks:
@@ -116,7 +116,7 @@ def dashboard_view(request):
 
     selected_day_workouts = workouts_by_day.get(selected_date, [])
     selected_day_calorie_logs = (
-        DailyCalories.for_user(request.user).filter(date=selected_date)
+        DailyCalories.for_user(request.user).filter(effective_date=selected_date)
         .filter(Q(workout__isnull=True) | Q(workout__status=Workout.Status.COMPLETED))
         .select_related("workout")
     )
@@ -142,7 +142,21 @@ def dashboard_view(request):
         w for w in selected_day_workouts if w.status == Workout.Status.COMPLETED
     ]
 
+    week_workouts = [w for i in range(7) for w in workouts_by_day.get(start_of_week + timedelta(days=i), [])]
+    usable_templates = WorkoutTemplate.objects.filter(user=request.user).annotate(
+        exercise_count=Count("exercises")
+    ).filter(exercise_count__gt=0)
+
     context = {
+        "usable_templates": usable_templates,
+        "template_submission_token": uuid4(),
+        "selected_day_workout_calories": sum(entry.calories_burned for entry in workout_calorie_logs),
+        "selected_day_activity_calories": sum(entry.calories_burned for entry in activity_calorie_logs),
+        "week_active_days": sum(calories_by_day.get(start_of_week + timedelta(days=i), 0) > 0 for i in range(7)),
+        "day_completed_count": len(completed_on_selected_day),
+        "week_completed_count": sum(w.status == Workout.Status.COMPLETED for w in week_workouts),
+        "week_planned_count": sum(w.status == Workout.Status.PLANNED for w in week_workouts),
+        "week_skipped_count": sum(w.status == Workout.Status.SKIPPED for w in week_workouts),
         "selected_date": selected_date,
         "anchor_day": anchor_day,
         "today": today,

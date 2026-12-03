@@ -28,7 +28,7 @@ def export_user_data_view(request):
     results = list(
         ExerciseResult.objects.filter(exercise__workout__user=user)
         .select_related("exercise__workout")
-        .order_by("performed_at", "id")
+        .order_by("exercise__workout__scheduled_at", "id")
     )
     templates = list(
         WorkoutTemplate.objects.filter(user=user)
@@ -38,7 +38,7 @@ def export_user_data_view(request):
     calories = list(
         DailyCalories.for_user(user)
         .select_related("workout")
-        .order_by("date", "id")
+        .order_by("effective_date", "id")
     )
 
     if export_format == "json":
@@ -251,8 +251,8 @@ def export_data_view(request):
                     })
         if include_calories:
             qs = DailyCalories.for_user(request.user)
-            if date_from: qs = qs.filter(date__gte=date_from)
-            if date_to: qs = qs.filter(date__lte=date_to)
+            if date_from: qs = qs.filter(effective_date__gte=date_from)
+            if date_to: qs = qs.filter(effective_date__lte=date_to)
             for item in qs.select_related("workout"):
                 rows.append({
                     "type": "calories", "id": item.pk,
@@ -265,8 +265,8 @@ def export_data_view(request):
                 })
         if include_results:
             qs = ExerciseResult.objects.filter(exercise__workout__user=request.user).select_related("exercise__workout")
-            if date_from: qs = qs.filter(performed_at__date__gte=date_from)
-            if date_to: qs = qs.filter(performed_at__date__lte=date_to)
+            if date_from: qs = qs.filter(exercise__workout__scheduled_at__date__gte=date_from)
+            if date_to: qs = qs.filter(exercise__workout__scheduled_at__date__lte=date_to)
             for item in qs:
                 rows.append({
                     "type": "set_result", "id": item.pk, "parent_id": item.workout_id,

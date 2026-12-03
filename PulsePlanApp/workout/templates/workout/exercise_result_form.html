@@ -6,7 +6,7 @@
         <section class="panel">
             <div class="panel-body">
                 <h1 class="section-title">{{ exercise.name }}</h1>
-                <p class="text-muted mt-2">Запишите фактический результат выполненного подхода.</p>
+                <p class="text-muted mt-2">Запишите фактический результат выполненного подхода. По плану: {{ exercise.sets }}. Повторное сохранение того же номера обновит результат.</p>
                 <form method="post" class="stacked-form" novalidate>
                     {% csrf_token %}
                     {% if form.errors %}

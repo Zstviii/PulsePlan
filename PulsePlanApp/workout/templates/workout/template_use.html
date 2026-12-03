@@ -18,7 +18,8 @@
                     {% endfor %}
                 </ul>
 
-                <form method="post" class="stacked-form template-use-form" novalidate>
+                <form method="post" action="{% url 'template_use' template_obj.id %}" class="stacked-form template-use-form" novalidate>
+                    {% if calendar_mode %}<input type="hidden" name="mode" value="{{ calendar_mode }}">{% endif %}
                     {% csrf_token %}
                     {{ form.submission_token }}
                     {% if form.errors %}

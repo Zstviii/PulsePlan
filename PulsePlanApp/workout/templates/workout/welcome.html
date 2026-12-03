@@ -13,16 +13,12 @@
     <section class="welcome-demo" aria-labelledby="demo-title">
         <div class="welcome-demo-header">
             <h2 id="demo-title">Пример твоей недели</h2>
-            <span>23–29 ноября</span>
+            <span>{% if demo_week_start.year != demo_week_end.year %}{{ demo_week_start|date:"j E Y" }} – {{ demo_week_end|date:"j E Y" }}{% elif demo_week_start.month != demo_week_end.month %}{{ demo_week_start|date:"j E" }} – {{ demo_week_end|date:"j E" }}{% else %}{{ demo_week_start|date:"j" }}–{{ demo_week_end|date:"j E" }}{% endif %}</span>
         </div>
-        <div class="demo-week" aria-label="Неделя с 23 по 29 ноября">
-            <span>Пн<strong>23</strong></span>
-            <span class="demo-workout-day">Вт<strong>24</strong></span>
-            <span>Ср<strong>25</strong></span>
-            <span class="demo-workout-day">Чт<strong>26</strong></span>
-            <span>Пт<strong>27</strong></span>
-            <span class="demo-workout-day">Сб<strong>28</strong></span>
-            <span>Вс<strong>29</strong></span>
+        <div class="demo-week" aria-label="Неделя с {{ demo_week_start|date:'d.m.Y' }} по {{ demo_week_end|date:'d.m.Y' }}">
+            {% for day in demo_days %}
+                <span{% if day.has_workout %} class="demo-workout-day"{% endif %}>{{ day.label }}<strong><time datetime="{{ day.date|date:'Y-m-d' }}">{{ day.date|date:'j' }}</time></strong></span>
+            {% endfor %}
         </div>
         <ul class="demo-agenda">
             <li><div><span>Вторник · дома</span><strong>Тренировка на всё тело</strong></div><time>18:30</time></li>
@@ -36,15 +32,24 @@
     <h2 id="features-title">Планируй занятия в своём темпе</h2>
     <div class="welcome-features-grid">
         <article>
-            <h3>Календарь</h3>
+            <div class="welcome-feature-heading">
+                <span class="welcome-feature-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-13 5 2 2 4-4"/></svg></span>
+                <h3>Календарь</h3>
+            </div>
             <p>Выбери день и удобное время. Если планы изменятся, перенеси занятие.</p>
         </article>
         <article>
-            <h3>Упражнения и шаблоны</h3>
+            <div class="welcome-feature-heading">
+                <span class="welcome-feature-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M6 8v8m12-8v8M3 10v4m18-4v4M6 12h12M3 12h3m12 0h3"/></svg></span>
+                <h3>Упражнения и шаблоны</h3>
+            </div>
             <p>Записывай подходы, повторения и вес. Сохраняй тренировки, которые хочешь повторить.</p>
         </article>
         <article>
-            <h3>Учёт калорий</h3>
+            <div class="welcome-feature-heading">
+                <span class="welcome-feature-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 22c4 0 7-3 7-7 0-3-2-5-4-7 0 3-2 4-2 4 0-5-3-8-4-9 1 4-4 7-4 12 0 4 3 7 7 7Z"/><path d="M12 22a3 3 0 0 1-3-3c0-2 2-3 3-5 1 2 3 3 3 5a3 3 0 0 1-3 3Z"/></svg></span>
+                <h3>Учёт калорий</h3>
+            </div>
             <p>Веди дневник расхода калорий за тренировку и за повседневную активность.</p>
         </article>
     </div>

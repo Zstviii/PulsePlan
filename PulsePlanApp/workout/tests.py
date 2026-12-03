@@ -1497,7 +1497,6 @@ class IntegrationAndFeaturesTests(TestCase):
 
 
                 exercise=exercise,
-                exercise_name=exercise.name,
                 set_number=1,
                 reps=5,
             )
@@ -1515,7 +1514,7 @@ class IntegrationAndFeaturesTests(TestCase):
     def test_exercise_result_is_deleted_with_exercise(self):
         workout = Workout.objects.create(user=self.user, title="История", status=Workout.Status.COMPLETED)
         exercise = Exercise.objects.create(workout=workout, name="Жим")
-        result = ExerciseResult.objects.create(exercise=exercise, exercise_name="Жим", set_number=1, reps=8)
+        result = ExerciseResult.objects.create(exercise=exercise, set_number=1, reps=8)
         exercise.delete()
         self.assertFalse(ExerciseResult.objects.filter(pk=result.pk).exists())
         self.assertEqual(self.client.get(reverse("export_user_data"), {"format": "json"}).json()["exercise_results"], [])
@@ -1712,7 +1711,7 @@ class IntegrationAndFeaturesTests(TestCase):
         )
         ExerciseResult.objects.create(
             exercise=exercise,
-            exercise_name=exercise.name, set_number=1, reps=7,
+            set_number=1, reps=7,
             weight_kg=Decimal("72.5"),
         )
         DailyCalories.objects.create(
@@ -1737,7 +1736,7 @@ class IntegrationAndFeaturesTests(TestCase):
         foreign_workout.status = Workout.Status.COMPLETED
         foreign_workout.save(update_fields=["status"])
         foreign_exercise = Exercise.objects.create(workout=foreign_workout, name="Чужой результат")
-        ExerciseResult.objects.create(exercise=foreign_exercise, exercise_name="Чужой результат", set_number=1, reps=5)
+        ExerciseResult.objects.create(exercise=foreign_exercise, set_number=1, reps=5)
 
         response = self.client.get(reverse("export_user_data"), {"format": "json"})
         self.assertEqual(response.status_code, 200)
@@ -1818,7 +1817,7 @@ class IntegrationAndFeaturesTests(TestCase):
         own_exercise = Exercise.objects.create(workout=own_workout, name="Жим")
         ExerciseResult.objects.create(
             exercise=own_exercise,
-            exercise_name="Жим", set_number=1, reps=5,
+            set_number=1, reps=5,
         )
         DailyCalories.objects.create(
             workout=own_workout, calories_burned=300
@@ -1831,7 +1830,7 @@ class IntegrationAndFeaturesTests(TestCase):
         other_exercise = Exercise.objects.create(workout=other_workout, name="Оставить")
         ExerciseResult.objects.create(
             exercise=other_exercise,
-            exercise_name="Оставить", set_number=1, reps=5,
+            set_number=1, reps=5,
         )
 
         response = self.client.post(
@@ -1883,7 +1882,7 @@ class IntegrationAndFeaturesTests(TestCase):
         exercise = Exercise.objects.create(workout=workout, name="Присед")
         ExerciseResult.objects.create(
             exercise=exercise,
-            exercise_name="Присед", set_number=1, reps=5,
+            set_number=1, reps=5,
         )
         DailyCalories.objects.create(
             workout=workout, calories_burned=250
@@ -1930,7 +1929,7 @@ class IntegrationAndFeaturesTests(TestCase):
     def test_data_deletion_preserves_foreign_results(self):
         workout = Workout.objects.create(user=self.other_user, title="Чужая", status=Workout.Status.COMPLETED)
         exercise = Exercise.objects.create(workout=workout, name="Чужая тяга")
-        foreign_result = ExerciseResult.objects.create(exercise=exercise, exercise_name=exercise.name, set_number=1, reps=5)
+        foreign_result = ExerciseResult.objects.create(exercise=exercise, set_number=1, reps=5)
         response = self.client.post(reverse("delete_user_data"), {
             "scope": "data_only", "password": "Password123!", "confirmation": "УДАЛИТЬ", "backup_confirmed": "on",
         })
@@ -1946,7 +1945,7 @@ class IntegrationAndFeaturesTests(TestCase):
         )
         ex = Exercise.objects.create(workout=w, name="Подтягивания", sets=3, reps=8)
         ExerciseResult.objects.create(
-            exercise=ex, exercise_name=ex.name, set_number=1, reps=8
+            exercise=ex, set_number=1, reps=8
         )
         DailyCalories.objects.create(workout=w, calories_burned=310)
 
