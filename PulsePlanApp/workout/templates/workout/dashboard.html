@@ -47,17 +47,10 @@
     </details></li>
 </ul>
 
-<section class="panel calendar-panel">
+<section class="panel calendar-panel compact-calendar">
     <div class="panel-heading calendar-heading">
         <div class="calendar-title-wrap">
-            <p class="eyebrow">Расписание</p>
-            <h2 class="section-title">
-                {% if view_mode == 'week' %}
-                    {{ week_period_start|date:"d.m.Y" }} — {{ week_period_end|date:"d.m.Y" }}
-                {% else %}
-                    {{ selected_date|date:"F Y" }}
-                {% endif %}
-            </h2>
+            <h2 class="section-title">Расписание</h2>
         </div>
         <div class="calendar-controls">
             <div class="calendar-navigation">
@@ -66,7 +59,7 @@
                 {% else %}
                     <span class="calendar-arrow is-disabled" aria-disabled="true">←</span>
                 {% endif %}
-                <span class="calendar-period">{{ selected_date|date:"F Y" }}</span>
+                <span class="calendar-period">{% if view_mode == 'week' %}{{ week_period_start|date:"d.m" }} — {{ week_period_end|date:"d.m.Y" }}{% else %}{{ selected_date|date:"F Y" }}{% endif %}</span>
                 {% if can_navigate_next %}
                     <a href="?date={{ next_date|date:'Y-m-d' }}&amp;mode={{ view_mode }}&amp;day={{ anchor_day }}" class="calendar-arrow" aria-label="Следующий период" data-calendar-navigation>→</a>
                 {% else %}
@@ -81,50 +74,23 @@
         </div>
     </div>
 
-    <p class="calendar-scroll-hint">Прокрутите календарь по горизонтали, чтобы увидеть все дни.</p>
-    <div class="calendar-scroll">
-        <table class="calendar-table">
-            <thead>
-                <tr>
-                    <th>Пн</th><th>Вт</th><th>Ср</th><th>Чт</th><th>Пт</th><th>Сб</th><th>Вс</th>
-                </tr>
-            </thead>
+    <div class="calendar-scroll compact-calendar-grid">
+        <table class="calendar-table compact-calendar-table" aria-label="{% if view_mode == 'week' %}Расписание на неделю{% else %}Расписание на месяц{% endif %}">
+            <thead><tr><th scope="col">Пн</th><th scope="col">Вт</th><th scope="col">Ср</th><th scope="col">Чт</th><th scope="col">Пт</th><th scope="col">Сб</th><th scope="col">Вс</th></tr></thead>
             <tbody>
                 {% for week in calendar_weeks %}
                 <tr>
                     {% for day in week %}
-                    <td class="calendar-cell {% if day.is_selected %}is-selected{% endif %} {% if day.is_today %}is-today{% endif %} {% if not day.in_current_month and view_mode == 'month' %}is-outside-month{% endif %} {% if not day.is_navigable %}is-unavailable{% endif %}"
+                    <td class="calendar-cell{% if day.is_selected %} is-selected{% endif %}{% if day.is_today %} is-today{% endif %}{% if not day.in_current_month and view_mode == 'month' %} is-outside-month{% endif %}{% if not day.is_navigable %} is-unavailable{% endif %}"
                         {% if day.is_navigable %}data-calendar-cell{% else %}aria-disabled="true"{% endif %}>
-                        <div class="calendar-cell-top">
-                            {% if day.is_navigable %}
-                                <a class="calendar-day-number {% if day.is_today %}today-number{% endif %}"
-                                   href="?date={{ day.date|date:'Y-m-d' }}&amp;mode={{ view_mode }}&amp;day={{ day.date|date:'j' }}#selected-day"
-                                   data-calendar-navigation{% if day.is_selected %} aria-current="date"{% endif %}
-                                   aria-label="{{ day.date|date:'l, d.m.Y' }}{% if day.is_today %}, сегодня{% endif %}{% if day.workouts %}, {{ day.workouts|length|workout_count }}{% endif %}">
-                                    {{ day.date|date:"d" }}
-                                </a>
-                            {% else %}
-                                <span class="calendar-day-number">{{ day.date|date:"d" }}</span>
-                            {% endif %}
-                            {% if day.workouts %}
-                                <span class="day-workout-count" aria-hidden="true">{{ day.workouts|length }}</span>
-                            {% endif %}
-                        </div>
-
-                        <div class="calendar-events">
-                        {% for w in day.workouts %}
-                            <a {% if day.is_navigable %}href="?date={{ day.date|date:'Y-m-d' }}&amp;mode={{ view_mode }}&amp;day={{ day.date|date:'j' }}#workout-{{ w.id }}" data-calendar-navigation{% endif %}
-                               aria-label="{{ w.get_status_display }}: {{ w.scheduled_at|date:'H:i' }} {{ w.title }}"
-                               title="{{ w.scheduled_at|date:'H:i' }} · {{ w.title }}"
-                               class="calendar-event {% if w.status == 'completed' %}event-completed{% elif w.status == 'skipped' %}event-skipped{% else %}event-planned{% endif %}">
-                                <time class="event-time" datetime="{{ w.scheduled_at|date:'c' }}">{{ w.scheduled_at|date:"H:i" }}</time>
-                                <span class="event-name">{{ w.title }}</span>
-                                <span class="event-mark" aria-hidden="true">{% if w.status == 'completed' %}✓{% elif w.status == 'skipped' %}✕{% else %}◷{% endif %}</span>
-                            </a>
-                        {% endfor %}
-                        </div>
-                        {% if day.total_calories > 0 %}
-                            <span class="calendar-calories">{{ day.total_calories }} ккал</span>
+                        {% if day.is_navigable %}
+                        <a class="calendar-day-number compact-day" href="?date={{ day.date|date:'Y-m-d' }}&amp;mode={{ view_mode }}&amp;day={{ day.date|date:'j' }}#selected-day"
+                           data-calendar-navigation aria-haspopup="dialog" data-calendar-preview="{{ day.date|date:'Y-m-d' }}"{% if day.is_selected %} aria-current="date"{% endif %}{% if day.is_today %} data-today{% endif %}
+                           aria-label="{{ day.date|date:'l, d.m.Y' }}{% if day.is_today %}, сегодня{% endif %}; запланировано: {{ day.planned_count }}, выполнено: {{ day.completed_count }}, пропущено: {{ day.skipped_count }}, {{ day.total_calories }} ккал">
+                            {% include 'workout/calendar_day_marks.html' %}
+                        </a>
+                        {% else %}
+                        <span class="calendar-day-number compact-day"><span class="compact-day-date">{{ day.date|date:'j' }}</span></span>
                         {% endif %}
                     </td>
                     {% endfor %}
@@ -133,17 +99,43 @@
             </tbody>
         </table>
     </div>
-    <div class="calendar-footer">
+    <div class="calendar-footer compact-calendar-footer">
         <div class="status-legend" aria-label="Легенда статусов">
             <span class="legend-item"><span class="legend-dot legend-planned"></span>Запланирована</span>
             <span class="legend-item"><span class="legend-dot legend-completed"></span>Выполнена</span>
             <span class="legend-item"><span class="legend-dot legend-skipped"></span>Пропущена</span>
+            <span class="legend-item"><span class="legend-dot legend-calories"></span>Калории</span>
         </div>
         <div class="calendar-key">
             <span><span class="key-selected"></span> Выбранный день</span>
             <span><span class="key-today"></span> Сегодня</span>
         </div>
     </div>
+    <p class="compact-calendar-hint">Выберите дату, чтобы посмотреть тренировки и расход калорий.</p>
+    {% for week in calendar_weeks %}{% for day in week %}{% if day.is_navigable %}
+    <template id="calendar-preview-{{ day.date|date:'Y-m-d' }}">
+        <div class="day-preview-heading">
+            <div><p class="eyebrow">Расписание дня</p><h3 id="calendar-preview-title">{{ day.date|date:'l, j E Y' }}</h3></div>
+            <button type="button" class="icon-button day-preview-close" data-close-calendar-preview aria-label="Закрыть расписание" autofocus>×</button>
+        </div>
+        <div class="day-preview-summary">
+            <span>{{ day.workouts|length|workout_count }}</span><strong>{{ day.total_calories }} ккал</strong>
+        </div>
+        {% if day.workouts %}
+        <ul class="day-preview-events">
+            {% for w in day.workouts %}
+            <li><a class="day-preview-event event-{{ w.status }}" aria-label="{{ w.get_status_display }}: {{ w.scheduled_at|date:'H:i' }} {{ w.title }}" href="?date={{ day.date|date:'Y-m-d' }}&amp;mode={{ view_mode }}&amp;day={{ day.date|date:'j' }}#workout-{{ w.id }}" data-calendar-navigation>
+                <time datetime="{{ w.scheduled_at|date:'c' }}">{{ w.scheduled_at|date:'H:i' }}</time>
+                <span class="day-preview-event-copy"><strong>{{ w.title }}</strong><small>{{ w.get_status_display }}</small></span>
+                <span aria-hidden="true">{% if w.status == 'completed' %}✓{% elif w.status == 'skipped' %}✕{% else %}◷{% endif %}</span>
+            </a></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="day-preview-empty">На этот день нет тренировок.</p>{% endif %}
+        <a class="btn btn-primary-action day-preview-open" href="?date={{ day.date|date:'Y-m-d' }}&amp;mode={{ view_mode }}&amp;day={{ day.date|date:'j' }}#selected-day" data-calendar-navigation>Открыть день</a>
+    </template>
+    {% endif %}{% endfor %}{% endfor %}
+    <dialog class="day-preview-dialog" id="calendar-day-preview" aria-labelledby="calendar-preview-title"></dialog>
 </section>
 <div class="content-grid">
     <div class="content-main">

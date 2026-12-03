@@ -1218,3 +1218,110 @@ form[aria-busy="true"] button[type="submit"], form[aria-busy="true"] button:not(
 .alert-dismissible .btn-close:hover { background: rgba(0,0,0,.06); }
 .alert-dismissible .btn-close:focus-visible { outline-color: currentColor; outline-offset: -3px; }
 .modal-header .btn-close { padding: 0; margin: -6px -6px -6px auto; }
+
+/* Compact calendar: a dot per status, independent of the number of workouts. */
+.compact-calendar { max-width: 760px; margin-inline: auto; }
+@media (min-width: 768px) {
+    .compact-calendar { width: 100%; max-width: none; }
+}
+.compact-calendar .calendar-heading { gap: 12px; align-items: center; padding: 18px 22px; }
+.compact-calendar .calendar-title-wrap .section-title { font-size: 19px; }
+.compact-calendar .calendar-period { font-size: 15px; }
+.compact-calendar .calendar-controls { gap: 8px; }
+.compact-calendar-grid { padding: 12px 22px 4px; overflow: visible; }
+.compact-calendar .compact-calendar-table { width: 100%; min-width: 0; table-layout: fixed; }
+.compact-calendar .compact-calendar-table thead th {
+    height: 34px; padding: 4px 0; background: transparent; border: 0;
+    font-size: 12px; letter-spacing: 0; font-weight: 500;
+}
+.compact-calendar .compact-calendar-table tbody td {
+    height: auto; padding: 2px 0; border: 0; background: transparent;
+    box-shadow: none; vertical-align: middle; text-align: center;
+}
+.compact-calendar .calendar-cell.is-today:not(.is-selected)::before { content: none; }
+.compact-calendar .compact-calendar-table tbody td:is(.is-selected, .is-today, .is-outside-month) { background: transparent; box-shadow: none; }
+.compact-calendar .compact-day {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    width: 100%; min-width: 0; min-height: 52px; padding: 3px 0;
+    margin: 0; gap: 3px; border-radius: 12px; background: transparent; color: var(--color-text);
+    font-size: 15px; font-weight: 550; text-decoration: none;
+}
+.compact-calendar a.compact-day:hover { background: transparent; color: var(--color-primary-dark); }
+.compact-calendar a.compact-day:hover .compact-day-date { background: #f6e9ec; }
+.compact-calendar .compact-day:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.compact-day-date {
+    display: grid; place-items: center; width: 35px; height: 35px;
+    border-radius: 50%; font-variant-numeric: tabular-nums; line-height: 1;
+}
+.compact-calendar .is-outside-month .compact-day { color: #8a8185; }
+.compact-calendar .is-unavailable .compact-day { opacity: .45; cursor: default; }
+.compact-calendar .calendar-cell.is-selected .compact-day:not(.today-number) { color: var(--color-text); background: transparent; }
+.compact-calendar .is-selected .compact-day-date, .compact-calendar .is-selected a.compact-day:hover .compact-day-date { background: var(--color-primary-dark); color: #fff; font-weight: 700; }
+.compact-calendar .is-today .compact-day-date { box-shadow: inset 0 0 0 1.5px var(--color-today); color: var(--color-today); font-weight: 700; }
+.compact-calendar .is-selected.is-today .compact-day-date { color: #fff; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--color-today); }
+.compact-day-marks { display: flex; justify-content: center; align-items: center; gap: 3px; min-height: 9px; }
+.compact-day-marks .legend-dot { width: 6px; height: 6px; flex: 0 0 6px; }
+.compact-calendar .legend-planned, .day-preview-dialog .legend-planned { background: #be7387; }
+.legend-calories { background: #b48437; }
+.compact-calendar-footer { justify-content: center; padding: 12px 18px 4px; border: 0; background: transparent; gap: 8px 18px; }
+.compact-calendar-footer .status-legend, .compact-calendar-footer .calendar-key { justify-content: center; gap: 8px 13px; }
+.compact-calendar-footer .legend-item, .compact-calendar-footer .calendar-key { font-size: 11px; }
+.compact-calendar-footer .legend-dot { flex-shrink: 0; width: 7px; height: 7px; }
+.compact-calendar-footer .key-selected { border: 0; border-radius: 50%; background: var(--color-primary-dark); }
+.compact-calendar-footer .key-today { border: 1.5px solid var(--color-today); background: transparent; }
+.compact-calendar-hint { color: var(--color-secondary-text); text-align: center; font-size: 12px; margin: 9px 14px 16px; }
+
+/* Native dialog: anchored on desktop, bottom sheet on touch-size screens. */
+.day-preview-dialog {
+    position: fixed; inset: auto; margin: 0; width: min(360px, calc(100vw - 24px));
+    max-width: none; max-height: min(560px, calc(100dvh - 24px)); overflow: auto;
+    overscroll-behavior: contain; padding: 17px; border: 1px solid var(--color-border);
+    border-radius: 16px; background: #fff; color: var(--color-text);
+    box-shadow: 0 12px 48px rgba(66,25,39,.16);
+}
+.day-preview-dialog::backdrop { background: rgba(31, 20, 25, .10); }
+html:has(.day-preview-dialog[open]) { overflow: hidden; }
+.day-preview-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.day-preview-heading .eyebrow { margin-bottom: 4px; font-size: 10px; }
+.day-preview-heading h3 { margin: 0; font-size: 18px; line-height: 1.3; font-weight: 650; text-transform: capitalize; }
+.day-preview-close { flex: 0 0 40px; min-height: 40px; font-size: 20px; }
+.day-preview-summary { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 11px 0; margin-bottom: 10px; border-bottom: 1px solid var(--color-border); font-size: 13px; color: var(--color-secondary-text); }
+.day-preview-summary strong { color: var(--color-primary-dark); }
+.day-preview-events { list-style: none; padding: 0; margin: 0 0 15px; display: grid; gap: 7px; }
+.day-preview-event { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 9px; align-items: center; padding: 10px; min-height: 49px; border-radius: 10px; text-decoration: none; font-size: 13px; }
+.day-preview-event.event-skipped { text-decoration: none; }
+.day-preview-event:hover { filter: brightness(.97); color: inherit; }
+.day-preview-event:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.day-preview-event time { font-weight: 650; font-variant-numeric: tabular-nums; }
+.day-preview-event-copy { display: grid; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
+.day-preview-event-copy strong { font-weight: 600; }
+.day-preview-event-copy small { font-size: 11px; }
+.day-preview-empty { color: var(--color-secondary-text); font-size: 14px; margin: 12px 0 18px; }
+.day-preview-open { display: flex; width: 100%; justify-content: center; }
+@media (max-width: 900px) {
+    .compact-calendar .calendar-heading { align-items: flex-start; }
+    .compact-calendar .calendar-controls { justify-content: flex-start; }
+}
+@media (max-width: 767px) {
+    .compact-calendar-grid { padding: 8px 8px 2px; }
+    .compact-calendar .compact-day { min-height: 49px; font-size: 14px; gap: 1px; }
+    .compact-day-date { width: 30px; height: 30px; }
+    .compact-calendar .calendar-heading { padding: 14px 16px; }
+    .compact-calendar .calendar-controls { margin-top: 8px; }
+    .compact-calendar .calendar-controls { grid-template-columns: minmax(0,1fr) auto; }
+    .compact-calendar .calendar-navigation { grid-column: 1/-1; }
+    .compact-calendar .view-switch-item { min-width: 0; padding-inline: 9px; }
+    .compact-calendar .calendar-arrow { min-width: 44px; min-height: 44px; }
+    .compact-calendar .today-button { min-height: 44px; }
+    .compact-calendar-footer { padding-inline: 8px; }
+    .day-preview-dialog { inset: auto 0 0; width: 100%; max-height: 82dvh; padding: 20px 16px max(16px, env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; border-bottom: 0; }
+    .day-preview-dialog::before { content: ''; display: block; width: 34px; height: 4px; border-radius: 4px; background: #d9cbd0; margin: -7px auto 13px; }
+    .day-preview-dialog::backdrop { background: rgba(31,20,25,.32); }
+}
+@media (prefers-reduced-motion: reduce) { .compact-calendar .compact-day { transition: none; } }
+@media (max-width: 380px) {
+    .compact-calendar .calendar-controls { grid-template-columns: minmax(0, 1fr) auto; }
+    .compact-calendar .today-button { grid-column: 1; grid-row: 2; padding-inline: 8px; }
+    .compact-calendar .view-switch { grid-column: 2; grid-row: 2; justify-self: end; }
+    .compact-calendar .calendar-heading { padding-inline: 12px; }
+}

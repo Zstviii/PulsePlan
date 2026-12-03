@@ -15,20 +15,45 @@ function announceCalendarError() {
     notice.textContent = 'Не удалось обновить календарь. Проверьте соединение и попробуйте ещё раз.';
 }
 
-function keepSelectedDayInView(dashboard, scrollLeft = 0) {
-    const calendar = dashboard?.querySelector('.calendar-scroll');
-    if (!calendar || calendar.scrollWidth <= calendar.clientWidth) return;
+let previewTrigger;
+const compactScreen = window.matchMedia('(max-width: 767px)');
 
-    calendar.scrollLeft = scrollLeft;
-    const selected = calendar.querySelector('.calendar-cell.is-selected');
-    if (!selected) return;
-
-    const cellBounds = selected.getBoundingClientRect();
-    const calendarBounds = calendar.getBoundingClientRect();
-    if (cellBounds.left < calendarBounds.left || cellBounds.right > calendarBounds.right) {
-        calendar.scrollLeft += cellBounds.left - calendarBounds.left;
-    }
+function positionDayPreview(dialog) {
+    if (!dialog?.open || !previewTrigger?.isConnected) return;
+    // Mobile positioning is entirely handled by CSS (including rotation).
+    dialog.style.removeProperty('left');
+    dialog.style.removeProperty('top');
+    if (compactScreen.matches) return;
+    const anchor = previewTrigger.getBoundingClientRect();
+    const {width, height} = dialog.getBoundingClientRect();
+    const margin = 12;
+    const left = Math.max(margin, Math.min(anchor.left + (anchor.width - width) / 2, window.innerWidth - width - margin));
+    const below = anchor.bottom + 8;
+    const above = anchor.top - height - 8;
+    const top = below + height <= window.innerHeight - margin ? below : above;
+    dialog.style.left = `${left}px`;
+    dialog.style.top = `${Math.max(margin, Math.min(top, window.innerHeight - height - margin))}px`;
 }
+
+function openDayPreview(link) {
+    const dialog = document.getElementById('calendar-day-preview');
+    const template = document.getElementById(`calendar-preview-${link.dataset.calendarPreview}`);
+    if (!dialog || !template || typeof dialog.showModal !== 'function') return false;
+    if (dialog.open) dialog.close();
+    previewTrigger = link;
+    dialog.replaceChildren(template.content.cloneNode(true));
+    dialog.showModal();
+    positionDayPreview(dialog);
+    return true;
+}
+
+function closeDayPreview() {
+    const dialog = document.getElementById('calendar-day-preview');
+    if (dialog?.open) dialog.close();
+}
+
+window.addEventListener('resize', () => positionDayPreview(document.getElementById('calendar-day-preview')));
+window.addEventListener('popstate', closeDayPreview);
 
 async function loadCalendar(url, pushHistory, source) {
     calendarRequest?.abort();
@@ -51,9 +76,8 @@ async function loadCalendar(url, pushHistory, source) {
         if (!dashboard) throw new Error('Calendar content is missing');
 
         const current = document.getElementById(dashboardId);
-        const scrollLeft = current.querySelector('.calendar-scroll').scrollLeft;
+        closeDayPreview();
         current.replaceWith(dashboard);
-        keepSelectedDayInView(dashboard, scrollLeft);
         document.title = page.title;
         if (pushHistory && navigationUrl.href !== location.href) history.pushState({}, '', navigationUrl);
         const heading = document.getElementById('selected-day');
@@ -78,13 +102,25 @@ async function loadCalendar(url, pushHistory, source) {
 
 document.addEventListener('click', event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const dialog = document.getElementById('calendar-day-preview');
+    if (event.target.closest('[data-close-calendar-preview]')) {
+        closeDayPreview();
+        return;
+    }
+    if (dialog?.open && event.target === dialog) {
+        const rect = dialog.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeDayPreview();
+        return;
+    }
     const link = event.target.closest('a');
-    if (link?.matches('[data-calendar-navigation]')) {
+    const dateLink = link?.matches('[data-calendar-preview]') ? link : (!link ? event.target.closest('[data-calendar-cell]')?.querySelector('[data-calendar-preview]') : null);
+    if (dateLink) {
         event.preventDefault();
+        if (!openDayPreview(dateLink)) loadCalendar(dateLink.href, true, dateLink);
+    } else if (link?.matches('[data-calendar-navigation]')) {
+        event.preventDefault();
+        closeDayPreview();
         loadCalendar(link.href, true, link);
-    } else if (!link) {
-        const dateLink = event.target.closest('[data-calendar-cell]')?.querySelector('.calendar-day-number');
-        if (dateLink) loadCalendar(dateLink.href, true, dateLink);
     }
 });
 
@@ -221,4 +257,4 @@ window.addEventListener('pageshow', () => {
 const formErrors = document.getElementById('form-errors');
 if (formErrors && !document.querySelector('[autofocus]')) formErrors.focus();
 document.querySelector('.entry-form-panel [aria-invalid="true"]')?.focus();
-keepSelectedDayInView(document.getElementById(dashboardId));
+
