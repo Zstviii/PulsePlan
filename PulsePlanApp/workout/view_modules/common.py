@@ -101,7 +101,7 @@ def _render_entry_form(request, form, title, selected_date, *, token=None, descr
 def _add_model_errors(form, error):
     if hasattr(error, "error_dict"):
         for name, errors in error.error_dict.items():
-            field = "workout_id" if name == "workout" else name
+            field = {"workout": "workout_id", "activity_date": "date"}.get(name, name)
             form.add_error(field if field in form.fields else None, errors)
     else:
         form.add_error(None, error)

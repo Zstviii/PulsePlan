@@ -57,6 +57,8 @@ urlpatterns = [
         name="exercise_update",
     ),
     path("templates/", views.template_list_view, name="template_list"),
+    path("templates/apply/", views.template_apply_view, name="template_apply"),
+    path("workout/<int:workout_id>/save-template/", views.template_save_workout_view, name="template_save_workout"),
     path("templates/add/", views.template_create_view, name="template_create"),
     path("templates/<int:template_id>/edit/", views.template_edit_view, name="template_edit"),
     path("templates/<int:template_id>/use/", views.template_use_view, name="template_use"),

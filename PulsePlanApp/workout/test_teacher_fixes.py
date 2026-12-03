@@ -17,12 +17,12 @@ class ActualIntegrityTests(TestCase):
         cls.other = get_user_model().objects.create_user(username='other-integrity')
         cls.workout = Workout.objects.create(user=cls.user, title='Силовая', status='completed')
         cls.exercise = Exercise.objects.create(workout=cls.workout, name='Жим', sets=3)
-        cls.result = ExerciseResult.objects.create(exercise=cls.exercise, exercise_name='Жим', set_number=1, reps=8, weight_kg=Decimal('45.0'))
+        cls.result = ExerciseResult.objects.create(exercise=cls.exercise, set_number=1, reps=8, weight_kg=Decimal('45.0'))
         cls.linked = DailyCalories.objects.create(workout=cls.workout, calories_burned=300)
         cls.manual = DailyCalories.objects.create(user=cls.user, calories_burned=100)
         cls.foreign = Workout.objects.create(user=cls.other, title='Приватная тренировка', status='completed')
         cls.foreign_exercise = Exercise.objects.create(workout=cls.foreign, name='Чужой результат')
-        ExerciseResult.objects.create(exercise=cls.foreign_exercise, exercise_name='Чужой результат', set_number=1, reps=7, weight_kg=Decimal('99.0'))
+        ExerciseResult.objects.create(exercise=cls.foreign_exercise, set_number=1, reps=7, weight_kg=Decimal('99.0'))
         DailyCalories.objects.create(workout=cls.foreign, calories_burned=900)
 
     def setUp(self):
@@ -85,7 +85,7 @@ class ActualIntegrityTests(TestCase):
         self.assertEqual(DailyCalories.for_user(self.user).count(), 2)
 
     def test_duplicate_set_and_linked_calories_rejected_in_database(self):
-        self.assert_rejected(lambda: ExerciseResult.objects.bulk_create([ExerciseResult(exercise=self.exercise, exercise_name='Жим', set_number=1, reps=3)]))
+        self.assert_rejected(lambda: ExerciseResult.objects.bulk_create([ExerciseResult(exercise=self.exercise, set_number=1, reps=3)]))
         self.assert_rejected(lambda: DailyCalories.objects.bulk_create([DailyCalories(workout=self.workout, calories_burned=50)]))
 
     def test_sqlite_blocks_actuals_for_incomplete_workout_and_raw_status_update_cleans(self):
@@ -94,7 +94,7 @@ class ActualIntegrityTests(TestCase):
         Workout.objects.filter(pk=self.workout.pk).update(status='planned')
         self.assertFalse(DailyCalories.objects.filter(pk=self.linked.pk).exists())
         self.assertFalse(ExerciseResult.objects.filter(pk=self.result.pk).exists())
-        self.assert_rejected(lambda: ExerciseResult.objects.bulk_create([ExerciseResult(exercise=self.exercise, exercise_name='Жим', set_number=2, reps=3)]))
+        self.assert_rejected(lambda: ExerciseResult.objects.bulk_create([ExerciseResult(exercise=self.exercise, set_number=2, reps=3)]))
         self.assert_rejected(lambda: DailyCalories.objects.bulk_create([DailyCalories(workout=self.workout, calories_burned=50)]))
 
     def test_sqlite_blocks_cross_owner_submission_and_reassignments(self):

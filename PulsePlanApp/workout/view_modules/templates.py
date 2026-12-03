@@ -2,6 +2,7 @@ from datetime import datetime
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
@@ -104,7 +105,7 @@ def template_use_view(request, template_id):
                         if submission.workout_id:
                             existing_workout = Workout.objects.filter(pk=submission.workout_id, user=request.user).first()
                             if existing_workout:
-                                return _dashboard_redirect(timezone.localtime(existing_workout.scheduled_at).date())
+                                return _dashboard_redirect(timezone.localtime(existing_workout.scheduled_at).date(), request.POST.get("mode"))
                         # Keep a consumed token even after its workout was deleted.
                         messages.info(request, "Эта отправка уже была обработана.")
                         return redirect("dashboard")
@@ -133,9 +134,45 @@ def template_use_view(request, template_id):
                     submission.workout = workout
                     submission.save(update_fields=["workout"])
                 messages.success(request, f"Тренировка «{workout.title}» создана из шаблона.")
-                return _dashboard_redirect(target_date)
+                return _dashboard_redirect(target_date, request.POST.get("mode"))
     return render(
         request,
         "workout/template_use.html",
-        {"template_obj": template, "form": form},
+        {"template_obj": template, "form": form, "calendar_mode": request.POST.get("mode") if request.POST.get("mode") in ("week", "month") else ""},
     )
+
+
+@login_required
+@require_POST
+def template_apply_view(request):
+    """Use the existing validated, idempotent template creation flow from the calendar."""
+    try:
+        template_id = int(request.POST.get("template_id", ""))
+        if not 0 < template_id <= 2**63 - 1:
+            raise ValueError
+    except (ValueError, TypeError):
+        raise Http404("Шаблон не найден.")
+    return template_use_view(request, template_id)
+
+
+@login_required
+@require_POST
+def template_save_workout_view(request, workout_id):
+    """Save the planned exercises, never the actual results or calories."""
+    with transaction.atomic():
+        workout = get_object_or_404(Workout, pk=workout_id, user=request.user)
+        target_date = timezone.localtime(workout.scheduled_at).date()
+        exercise_fields = ("name", "sets", "reps", "weight_kg", "order")
+        plan = list(workout.exercises.order_by("order", "id").values(*exercise_fields))
+        if not plan:
+            messages.error(request, "Сначала добавьте в тренировку хотя бы одно упражнение.")
+        else:
+            # A repeated save of an identical plan is a no-op, even across requests.
+            candidates = WorkoutTemplate.objects.filter(user=request.user, name=workout.title, notes=workout.notes)
+            if any(list(t.exercises.order_by("order", "id").values(*exercise_fields)) == plan for t in candidates):
+                messages.info(request, "Такой шаблон уже существует.")
+            else:
+                template = WorkoutTemplate.objects.create(user=request.user, name=workout.title, notes=workout.notes)
+                TemplateExercise.objects.bulk_create([TemplateExercise(template=template, **item) for item in plan])
+                messages.success(request, f"Шаблон «{template.name}» сохранён.")
+    return _dashboard_redirect(target_date, request.POST.get("mode"), target_date.day)

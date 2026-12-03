@@ -1,0 +1,7 @@
+<span class="compact-day-date">{{ day.date|date:'j' }}</span>
+<span class="compact-day-marks" aria-hidden="true">
+    {% if day.planned_count %}<span class="legend-dot legend-planned"></span>{% endif %}
+    {% if day.completed_count %}<span class="legend-dot legend-completed"></span>{% endif %}
+    {% if day.skipped_count %}<span class="legend-dot legend-skipped"></span>{% endif %}
+    {% if day.total_calories %}<span class="legend-dot legend-calories"></span>{% endif %}
+</span>

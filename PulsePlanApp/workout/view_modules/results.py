@@ -15,7 +15,7 @@ def exercise_history_view(request, exercise_id):
     results = ExerciseResult.objects.filter(
         exercise__workout__user=request.user,
         exercise__workout__status=Workout.Status.COMPLETED,
-        exercise_name__iexact=exercise.name,
+        exercise__name__iexact=exercise.name,
     ).select_related("exercise__workout")
     return render(request, "workout/exercise_history.html", {
         "exercise": exercise, "results": results,
@@ -27,24 +27,19 @@ def exercise_history_view(request, exercise_id):
 def exercise_result_add_view(request, exercise_id):
     exercise = get_object_or_404(Exercise, id=exercise_id, workout__user=request.user)
     if request.method == "POST":
-        form = ExerciseResultForm(request.POST)
-        if form.is_valid():
-            with transaction.atomic():
-                workout = get_object_or_404(
-                    Workout.objects,
-                    pk=exercise.workout_id,
-                    user=request.user,
-                )
+        with transaction.atomic():
+            exercise = get_object_or_404(Exercise.objects.select_related("workout"), pk=exercise_id, workout__user=request.user)
+            workout = exercise.workout
+            form = ExerciseResultForm(request.POST, exercise=exercise)
+            if form.is_valid():
                 if workout.status != Workout.Status.COMPLETED:
-                    form.add_error(
-                        None,
-                        "Результаты можно записывать только для выполненной тренировки.",
-                    )
+                    form.add_error(None, "Результаты можно записывать только для выполненной тренировки.")
                 else:
-                    exercise = get_object_or_404(Exercise, pk=exercise.pk, workout=workout)
-                    record_set(exercise, workout, form.cleaned_data)
+                    record_set(exercise, form.cleaned_data)
                     messages.success(request, "Результат подхода сохранён.")
                     return redirect("exercise_history", exercise.id)
     else:
-        form = ExerciseResultForm(initial={"set_number": exercise.sets, "reps": exercise.reps, "weight_kg": exercise.weight_kg})
+        recorded = set(exercise.results.values_list("set_number", flat=True))
+        next_set = next((i for i in range(1, exercise.sets + 1) if i not in recorded), exercise.sets)
+        form = ExerciseResultForm(exercise=exercise, initial={"set_number": next_set, "reps": exercise.reps, "weight_kg": exercise.weight_kg})
     return render(request, "workout/exercise_result_form.html", {"form": form, "exercise": exercise})

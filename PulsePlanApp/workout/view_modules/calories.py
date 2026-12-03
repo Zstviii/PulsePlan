@@ -35,7 +35,7 @@ def calorie_create_view(request):
         workout_id = form.cleaned_data.get("workout_id")
         if key:
             def save():
-                entry = DailyCalories(user=request.user, date=form.cleaned_data.get("date") or selected_date)
+                entry = DailyCalories(user=request.user, activity_date=form.cleaned_data.get("date") or selected_date)
                 if workout_id:
                     linked_workout = Workout.objects.filter(
                         id=workout_id, user=request.user,
