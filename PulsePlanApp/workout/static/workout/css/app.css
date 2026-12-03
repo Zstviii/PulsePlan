@@ -1019,37 +1019,130 @@ form[aria-busy="true"] button[type="submit"], form[aria-busy="true"] button:not(
 @media (max-width: 420px) { .pp-progress-grid { grid-template-columns: minmax(0, 1fr); } .pp-progress-grid .stat-card { min-height: auto; } }
 
 
-/* Teacher review: one action colour, vertical disclosure lists on every screen. */
+/* Teacher review: reserve the solid brand colour for primary actions. */
 :root { --color-action: #4e142b; --color-today: #41647c; }
-.btn:not(.btn-link), .btn:not(.btn-link):is(:hover,:focus,:active), .btn:not(.btn-link):disabled,
-.btn-nav-light, .btn-nav-logout, .btn-nav-light:hover, .btn-nav-logout:hover,
-.nav-toggle, .nav-toggle:hover, a.calendar-arrow, a.calendar-arrow:hover,
-.today-button, .today-button:hover, .view-switch-item, .view-switch-item:hover, .view-switch-item.active,
-.status-action, .status-action:hover, .status-action.selected,
-.status-action[aria-label="Отметить выполненной"].selected,
-.icon-button, .mini-icon-button, .icon-button:hover, .mini-icon-button:hover {
-    background: var(--color-action);
-    border-color: var(--color-action);
-    color: #fff;
+
+/* Primary form actions, including full-width actions and confirmation buttons. */
+.btn-primary-action:not(.btn-compact), .btn-primary:not(.btn-sm),
+.btn-danger-action, .btn-danger:not(.btn-sm) {
     --bs-btn-color: #fff;
     --bs-btn-bg: var(--color-action);
     --bs-btn-border-color: var(--color-action);
     --bs-btn-hover-color: #fff;
-    --bs-btn-hover-bg: var(--color-action);
-    --bs-btn-hover-border-color: var(--color-action);
+    --bs-btn-hover-bg: var(--color-primary);
+    --bs-btn-hover-border-color: var(--color-primary);
     --bs-btn-active-color: #fff;
     --bs-btn-active-bg: var(--color-action);
     --bs-btn-active-border-color: var(--color-action);
+    --bs-btn-disabled-color: #fff;
     --bs-btn-disabled-bg: var(--color-action);
     --bs-btn-disabled-border-color: var(--color-action);
-    --bs-btn-disabled-color: #fff;
-    --bs-btn-focus-shadow-rgb: 78, 20, 43;
+    color: #fff;
+    background: var(--color-action);
+    border-color: var(--color-action);
 }
-.btn:not(.btn-link):not(:disabled):hover, .status-action:hover, .icon-button:hover, .mini-icon-button:hover,
-.today-button:hover, a.calendar-arrow:hover, .view-switch-item:hover { box-shadow: inset 0 0 0 2px rgba(255,255,255,.3); }
-.navbar-shell .btn-nav-light, .navbar-shell .btn-nav-logout, .navbar-shell .nav-toggle { border-color: rgba(255,255,255,.65); }
-.navbar-shell .btn-nav-light[aria-current="page"], .navbar-shell .btn-nav-logout[aria-current="page"] { background: var(--color-action); }
-.status-action.selected, .view-switch-item.active { box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px var(--color-action); text-decoration: underline; text-underline-offset: 3px; }
+.btn-primary-action:not(.btn-compact):hover:not(:disabled),
+.btn-primary:not(.btn-sm):hover:not(:disabled),
+.btn-danger-action:hover:not(:disabled), .btn-danger:not(.btn-sm):hover:not(:disabled) {
+    color: #fff;
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    box-shadow: none;
+}
+.btn-primary-action:disabled, .btn-danger-action:disabled { opacity: .65; cursor: not-allowed; }
+
+/* Secondary/compact controls retain a quiet surface and legible brand text. */
+.btn-secondary-action, .btn-outline-primary, .btn-outline-secondary,
+.btn-primary.btn-sm, .btn-primary-action.btn-compact {
+    --bs-btn-color: var(--color-primary);
+    --bs-btn-bg: #fff;
+    --bs-btn-border-color: #E5D2D8;
+    --bs-btn-hover-color: var(--color-primary-dark);
+    --bs-btn-hover-bg: var(--color-card);
+    --bs-btn-hover-border-color: #D9B9C2;
+    --bs-btn-active-color: var(--color-primary-dark);
+    --bs-btn-active-bg: #F1DEE4;
+    --bs-btn-active-border-color: #D9B9C2;
+    --bs-btn-disabled-color: var(--color-secondary-text);
+    --bs-btn-disabled-bg: #fff;
+    --bs-btn-disabled-border-color: #E5D2D8;
+    color: var(--color-primary);
+    background: #fff;
+    border-color: #E5D2D8;
+}
+.btn-secondary-action:hover, .btn-primary-action.btn-compact:hover:not(:disabled) {
+    color: var(--color-primary-dark);
+    background: var(--color-card);
+    border-color: #D9B9C2;
+    box-shadow: none;
+}
+.btn-outline-danger, .btn-danger.btn-sm {
+    --bs-btn-color: var(--color-danger);
+    --bs-btn-bg: #fff;
+    --bs-btn-border-color: #E9CDD5;
+    --bs-btn-hover-color: var(--color-danger);
+    --bs-btn-hover-bg: var(--color-danger-soft);
+    --bs-btn-hover-border-color: #D9B9C2;
+    --bs-btn-active-color: var(--color-danger);
+    --bs-btn-active-bg: #F1DEE4;
+    --bs-btn-active-border-color: #D9B9C2;
+    --bs-btn-disabled-color: var(--color-danger);
+    --bs-btn-disabled-bg: #fff;
+    --bs-btn-disabled-border-color: #E9CDD5;
+}
+
+/* Calendar navigation and status controls: no permanent dark fill or double ring. */
+.calendar-arrow:hover, .today-button:hover {
+    color: var(--color-primary-dark);
+    background: var(--color-card);
+    border-color: #D9B9C2;
+    box-shadow: none;
+}
+.calendar-arrow.is-disabled { color: #B9B1B3; background: #F8F6F6; border-color: var(--color-border); }
+.view-switch-item:hover { background: #F1E5E9; }
+.view-switch-item.active, .view-switch-item.active:hover {
+    color: var(--color-action);
+    background: #EEDAE1;
+    box-shadow: none;
+    text-decoration: none;
+    font-weight: 700;
+}
+.status-action.selected, .status-action.selected:hover {
+    color: var(--color-action);
+    background: #EEDAE1;
+    box-shadow: none;
+    text-decoration: none;
+}
+.status-action[value="completed"].selected, .status-action[value="completed"].selected:hover {
+    color: #286044;
+    background: #DCECE3;
+}
+.status-action[value="skipped"].selected, .status-action[value="skipped"].selected:hover {
+    color: #55555B;
+    background: #E7E7E9;
+}
+.icon-button-danger:hover, .mini-icon-danger:hover {
+    color: var(--color-danger);
+    background: var(--color-danger-soft);
+    border-color: #D9B9C2;
+}
+
+/* A single accessible keyboard focus indicator, not a persistent click outline. */
+:is(.btn, .btn-primary-action, .btn-secondary-action, .btn-danger-action,
+    .btn-nav-light, .btn-nav-logout, .nav-toggle, .calendar-arrow, .today-button,
+    .view-switch-item, .status-action, .icon-button, .mini-icon-button, .btn-close):focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: none;
+}
+:is(.btn, .btn-primary-action, .btn-secondary-action, .btn-danger-action,
+    .btn-nav-light, .btn-nav-logout, .nav-toggle, .calendar-arrow, .today-button,
+    .view-switch-item, .status-action, .icon-button, .mini-icon-button, .btn-close):focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+.navbar-shell :is(.btn-nav-light, .btn-nav-logout, .nav-toggle):focus-visible { outline-color: #fff; }
+
 .calendar-day-number.today-number, .key-today { background: var(--color-today); color: #fff; }
 .pp-disclosure-list { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; list-style: none; margin: 0 0 24px; padding: 0; }
 .pp-disclosure-list > li { min-width: 0; }
@@ -1092,5 +1185,36 @@ form[aria-busy="true"] button[type="submit"], form[aria-busy="true"] button:not(
 
 /* Four account counters fit a full desktop row; the sections remain a single list. */
 @media (min-width: 1000px) { .pp-account-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.btn-close { background-color: var(--color-action); opacity: 1; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath stroke='white' stroke-width='2' stroke-linecap='round' d='m3 3 10 10M13 3 3 13'/%3E%3C/svg%3E"); }
-.btn-close:hover, .btn-close:focus { opacity: 1; }
+/* Dismiss controls use the notification's own foreground colour. */
+.btn-close {
+    display: inline-grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 9px;
+    color: var(--color-secondary-text);
+    background: transparent;
+    opacity: 1;
+}
+.btn-close::before {
+    content: "";
+    display: block;
+    width: 15px;
+    height: 15px;
+    background-color: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' d='m3 3 10 10M13 3 3 13'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.btn-close:hover { color: var(--color-primary); background: rgba(99,91,94,.08); opacity: 1; }
+.alert-dismissible { padding-right: 56px; }
+.alert-dismissible .btn-close {
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
+    padding: 0;
+    color: inherit;
+}
+.alert-dismissible .btn-close:hover { background: rgba(0,0,0,.06); }
+.alert-dismissible .btn-close:focus-visible { outline-color: currentColor; outline-offset: -3px; }
+.modal-header .btn-close { padding: 0; margin: -6px -6px -6px auto; }

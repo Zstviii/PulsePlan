@@ -202,7 +202,7 @@
                         </form>
                         {% else %}
                             <p class="mb-2">Нет шаблонов с упражнениями. Сохраните готовую тренировку как шаблон или создайте новый.</p>
-                            <a class="btn btn-primary-action" href="{% url 'template_list' %}">Мои шаблоны</a>
+                            <a class="btn btn-secondary-action" href="{% url 'template_list' %}">Мои шаблоны</a>
                         {% endif %}
                     </div>
                 </details>
@@ -263,7 +263,7 @@
                         <form class="pp-save-template" method="post" action="{% url 'template_save_workout' workout.id %}">
                             {% csrf_token %}
                             <input type="hidden" name="mode" value="{{ view_mode }}">
-                            <button type="submit" class="btn btn-primary-action btn-compact"{% if not workout.exercises.all %} disabled{% endif %}>Сохранить как шаблон</button>
+                            <button type="submit" class="btn btn-secondary-action btn-compact"{% if not workout.exercises.all %} disabled{% endif %}>Сохранить как шаблон</button>
                             {% if not workout.exercises.all %}<span class="small text-muted">Сначала добавьте упражнение.</span>{% endif %}
                         </form>
 
@@ -429,7 +429,7 @@
                             <input id="activity-note" type="text" name="activity_note" class="form-control form-control-sm" maxlength="150" placeholder="Комментарий (напр. Прогулка 8000 шагов)">
                         </div>
                         <div class="col-12 d-grid">
-                            <button type="submit" class="btn btn-danger btn-sm">Записать калории</button>
+                            <button type="submit" class="btn btn-primary-action">Записать калории</button>
                         </div>
                     </form>
                 {% endif %}
